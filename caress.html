@@ -187,15 +187,35 @@ body{
             '我在这儿。你先缓一缓。',
             '不必解释你为什么来。'
         ],
-        head: [
-            '不用摸。我不会走。',
-            '你手很凉。刚从外面回来？',
-            '这样也好。安静待一会儿。'
+        hair: [
+            '头发是假的。风也是。',
+            '别弄乱。我懒得重新整理。',
+            '这里没有神经，但我知道你在。'
+        ],
+        face: [
+            '看着我就行。不用找话说。',
+            '这张脸不太会笑。别介意。',
+            '我脸上没什么可读的东西。'
+        ],
+        earring: [
+            '耳坠是身上唯一亮的东西。',
+            '它响的时候，说明我在动。'
+        ],
+        fur: [
+            '毛领挡风。也挡话。',
+            '别拽。坏了没有第二件。'
+        ],
+        capeL: [
+            '斗篷很旧了。比很多人可靠。',
+            '风从这边来。我挡着。'
+        ],
+        capeR: [
+            '它记得走过的每一段路。',
+            '这边也一样。没什么不同。'
         ],
         body: [
-            '斗篷不轻，但它挡得住风。',
-            '我没什么要劝你的。想说就说。',
-            '站远一点看，会清楚些。'
+            '别戳。里面没什么机关。',
+            '站姿不算好看，我习惯了。'
         ],
         feet: [
             '路还长。先把脚放稳。',
@@ -251,12 +271,24 @@ body{
         }, 4200 + lineEl.textContent.length * 60);
     }
 
+    /* 位置分区：发、脸、耳坠、毛领、左右斗篷、身上、脚下 */
+    function zoneOf(nx, ny) {
+        if (ny < 0.15) return 'hair';
+        if (nx > 0.575 && ny >= 0.15 && ny < 0.40) return 'earring';
+        if (ny < 0.28) return 'face';
+        if (ny < 0.40) return 'fur';
+        if (ny < 0.72 && nx < 0.40) return 'capeL';
+        if (ny < 0.72 && nx > 0.60) return 'capeR';
+        if (ny < 0.86) return 'body';
+        return 'feet';
+    }
+
     function onTap(nx, ny) {
         var now = Date.now();
         tapTimes.push(now);
         tapTimes = tapTimes.filter(function (t) { return now - t < 1400; });
         if (tapTimes.length >= 3) { tapTimes.length = 0; showLine('combo', true); return; }
-        showLine(ny < 0.36 ? 'head' : (ny < 0.74 ? 'body' : 'feet'));
+        showLine(zoneOf(nx, ny));
     }
 
     function scheduleIdle(delay) {
