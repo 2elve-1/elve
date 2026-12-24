@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>miss</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f4f6f5;
+  --ink:#12242f;
+  --accent:#1f4a5f;
+  --muted:#5d7683;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+html,body{
+  height:100%;
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  overflow:hidden;
+}
+
+body{
+  background:
+    url("miss-sea-bg.png") center/cover no-repeat fixed;
+  position:relative;
+}
+
+/* 返回主页按钮 —— 只有箭头 */
+.back-home{
+  position:fixed;
+  top:24px;
+  left:24px;
+  z-index:10;
+  color:#000000;
+  font-size:1.4rem;
+  text-decoration:none;
+  opacity:0.7;
+  transition:opacity 0.3s;
+}
+.back-home:hover{
+  opacity:1;
+}
+
+/* ========== 明信片主体 ========== */
+.postcard-scene{
+  position:relative;
+  z-index:2;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:40px 24px;
+}
+
+.postcard{
+  position:relative;
+  width:min(86vw,420px);
+  aspect-ratio:2/3;
+  background:
+    radial-gradient(ellipse at top left, rgba(255,255,255,0.9), rgba(244,246,245,0.72) 60%, rgba(220,226,228,0.55)),
+    #f4f6f5;
+  border:1px solid rgba(255,255,255,0.6);
+  transform: rotate(-2.1deg);
+  box-shadow:
+    0 30px 60px rgba(0,0,0,0.35),
+    0 10px 20px rgba(0,0,0,0.25),
+    inset 
+0 0 60px rgba(255,255,255,0.4);
+  padding:36px 32px;
+  overflow:hidden;
+  backdrop-filter: blur(2px);
+}
+/* 纸张颗粒纹理 */
+.postcard::before{
+  content:"";
+  position:absolute;inset:0;
+  background-image:
+    radial-gradient(rgba(20,40,50,0.05) 1px, transparent 1px),
+    radial-gradient(rgba(20,40,50,0.04) 1px, transparent 1px);
+  background-size: 3px 3px, 7px 7px;
+  background-position: 0 0, 1px 2px;
+  pointer-events:none;
+  opacity:.35;
+}
+/* 顶部横线 */
+.air-route{
+  position:absolute;
+  top:44px;left:32px;right:32px;
+  height:1px;
+  background:rgba(31,74,95,0.55);
+}
+/* 海鸥svg */
+.gull{
+  position:absolute;
+  fill:var(--accent);
+  opacity:0.75;
+}
+.gull1{
+  top:26px;
+  right:36px;
+  width:28px;
+}
+.gull2{
+  top:62px;
+  left:36px;
+  width:22px;
+}
+.postcard-header{
+  position:relative;
+  text-align:center;
+  padding-top:22px;
+  margin-bottom:24px;
+}
+.postcard-title{
+  font-family: "Playfair Display", serif;
+  font-weight:500;
+  font-size:2.6rem;
+  letter-spacing:6px;
+  color:var(--accent);
+}
+.postcard-sub{
+  font-size:0.64rem;
+  letter-spacing:3px;
+  color:var(--muted);
+  margin-top:6px;
+}
+.postcard-body{
+  padding:20px 8px;
+}
+.postcard-text{
+  font-size:1.12rem;
+  line-height:2;
+  color:#1b3442;
+  letter-spacing:2px;
+}
+.postcard-divider{
+  margin:20px 0;
+  border:none;
+  border-top:1px dashed rgba(31,74,95,0.45);
+}
+/* 底部邮戳区域 */
+.postcard-footer{
+  position:absolute;
+  left:0;right:0;bottom:0;
+  padding:18px 32px 22px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+}
+.date-tag{
+  border:1px solid rgba(31,74,95,0.55);
+  padding:6px 10px;
+  font-size:0.74rem;
+  letter-spacing:2px;
+  color:var(--accent);
+  background:rgba(255,255,255,0.45);
+  transform:rotate(-1.5deg);
+}
+.postmark{
+  width:62px;height:62px;
+  border:1px solid rgba(31,74,95,0.55);
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:0.58rem;
+  letter-spacing:1px;
+  color:var(--accent);
+  text-align:center;
+  background:rgba(255,255,255,0.35);
+  position:relative;
+  transform:rotate(4deg);
+}
+.postmark::before{
+  content:"";
+  position:absolute;inset:5px;
+  border:1px dashed rgba(31,74,95,0.35);
+  border-radius:50%;
+}
+.dash-line{
+  position:absolute;
+  right:88px;
+  bottom:42px;
+  width:52px;
+  height:1px;
+  background: repeating-linear-gradient(90deg, rgba(31,74,95,0.5), rgba(31,74,95,0.5) 4px, transparent 4px, transparent 8px);
+  transform:rotate(-3deg);
+}
+/* 暂未开放标签 */
+.not-open-tip{
+  position:fixed;
+  right:26px;
+  bottom:32px;
+  z-index:5;
+  padding:10px 20px;
+  font-size:0.84rem;
+  letter-spacing:2px;
+  color:#fff;
+  background:rgba(255,255,255,0.18);
+  border:1px solid rgba(255,255,255,0.35);
+  border-radius:999px;
+  backdrop-filter: blur(6px);
+}
+</style>
+</head>
+<body>
+<!-- 返回：只有箭头 -->
+<a href="index.html" class="back-home">←</a>
+
+<div class="postcard-scene">
+  <div class="postcard">
+    <div class="air-route"></div>
+    <svg class="gull gull1" viewBox="0 0 24 12">
+      <path d="M0,6 Q6,2 12,6 Q18,2 24,6" />
+    </svg>
+    <svg class="gull gull2" viewBox="0 0 24 12">
+      <path d="M0,6 Q6,3 12,6 Q18,3 24,6" />
+    </svg>
+    <div class="postcard-header">
+      <h1 class="postcard-title">MISS</h1>
+      <div class="postcard-sub">Where the Waves Remember</div>
+    </div>
+    <div class="postcard-body">
+      <div class="postcard-text">
+        海风吹过旧信，
+<br>
+浪声替我停顿。
+      </div>
+      <hr class="postcard-divider">
+    </div>
+    <div class="dash-line"></div>
+    <div class="postcard-footer">
+      <div class="date-tag">07.12</div>
+      <div class="postmark">POST<br>MAIL</div>
+    </div>
+  </div>
+</div>
+
+<div class="not-open-tip">暂未开放</div>
+</body>
+</html>
