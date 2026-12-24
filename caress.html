@@ -46,6 +46,23 @@ body{
 #stage.ready > canvas{ visibility:visible; }
 #stage.ready > img{ display:none; }
 
+/* 她的话：不用气泡，只留一行字 */
+#line{
+    position:absolute;
+    left:0; right:0; bottom:0;
+    text-align:center;
+    font-size:12.5px;
+    line-height:19px;
+    letter-spacing:1.7px;
+    color:rgba(255,255,255,0.58);
+    opacity:0;
+    transform:translateY(5px);
+    transition:opacity .6s ease, transform .6s ease;
+    pointer-events:none;
+    padding:0 12px;
+}
+#line.show{opacity:1; transform:translateY(0)}
+
 #tip{
     position:absolute;
     left:0; right:0; bottom:0;
@@ -77,6 +94,7 @@ body{
     <canvas id="canvas"></canvas>
     <img id="still" src="elve_still.png" alt="elve">
     <div id="tip">正在唤醒…</div>
+    <div id="line"></div>
 </div>
 <div id="hint" hidden>加载有点慢？点右上角 ··· 用浏览器打开会更稳</div>
 
@@ -103,6 +121,15 @@ body{
         stage.classList.remove('ready');
         say(msg);
         hint.hidden = false;
+        if (lineEl) lineEl.style.bottom = '22px';
+        if (!fallback.bound) {
+            fallback.bound = true;
+            stage.addEventListener('click', function (e) {
+                var r = stage.getBoundingClientRect();
+                onTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+            });
+            setTimeout(function () { showLine('greet'); scheduleIdle(30000); }, 1200);
+        }
     }
 
     // ---- 脚本加载器：单文件超时 + 备用 CDN，绝不卡死在“加载中” ----
@@ -149,6 +176,102 @@ body{
                     'https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js'];
 
     var mx = 0, my = 0, app, model;
+    var hop = 0, baseX = 0, baseY = 0;
+
+    /* ---------- 她的话 ----------
+       语气：成年人的克制。陈述为主，不讨好、不轻佻，
+       偶尔让出一寸温度，就够了。 */
+    var LINE = {
+        greet: [
+            '来了。不用急着说话。',
+            '我在这儿。你先缓一缓。',
+            '不必解释你为什么来。'
+        ],
+        head: [
+            '不用摸。我不会走。',
+            '你手很凉。刚从外面回来？',
+            '这样也好。安静待一会儿。'
+        ],
+        body: [
+            '斗篷不轻，但它挡得住风。',
+            '我没什么要劝你的。想说就说。',
+            '站远一点看，会清楚些。'
+        ],
+        feet: [
+            '路还长。先把脚放稳。',
+            '别踩。它陪我走过很远。'
+        ],
+        combo: [
+            '慢一点。没人催你。',
+            '三次了。先喘口气。'
+        ],
+        idle: [
+            '今天不用向谁证明什么。',
+            '急的人很多。你不必是其中一个。',
+            '安静不是冷淡。只是把力气留着。',
+            '你看起来有点累。坐一会儿。',
+            '有些话不用说出口，我也听得懂。',
+            '夜里容易想清楚，也容易想多。',
+            '我不擅长热闹，但陪得住人。',
+            '如果还在犹豫，就先别决定。',
+            '风停了。这样的时候不多。'
+        ],
+        bored: [
+            '还在吗。不用回答，我只是确认。',
+            '走神也正常。回来就好。'
+        ]
+    };
+    var lineEl = document.getElementById('line');
+    var lineTimer = null, lineShownAt = 0, lineOn = false, lineUsed = {};
+    var idleTimer = null, tapTimes = [];
+
+    function pickLine(key) {
+        var list = LINE[key] || LINE.idle;
+        var used = lineUsed[key] || [];
+        var rest = list.filter(function (s) { return used.indexOf(s) < 0; });
+        if (!rest.length) { used.length = 0; rest = list.slice(); }
+        var line = rest[Math.floor(Math.random() * rest.length)];
+        used.push(line);
+        if (used.length > Math.min(2, list.length - 1)) used.shift();
+        lineUsed[key] = used;
+        return line;
+    }
+
+    function showLine(key, force) {
+        if (!lineEl) return;
+        if (!force && Date.now() - lineShownAt < 900) return;
+        lineEl.textContent = pickLine(key);
+        lineEl.classList.add('show');
+        lineOn = true;
+        lineShownAt = Date.now();
+        clearTimeout(lineTimer);
+        lineTimer = setTimeout(function () {
+            lineEl.classList.remove('show');
+            lineOn = false;
+        }, 4200 + lineEl.textContent.length * 60);
+    }
+
+    function onTap(nx, ny) {
+        var now = Date.now();
+        tapTimes.push(now);
+        tapTimes = tapTimes.filter(function (t) { return now - t < 1400; });
+        if (tapTimes.length >= 3) { tapTimes.length = 0; showLine('combo', true); return; }
+        showLine(ny < 0.36 ? 'head' : (ny < 0.74 ? 'body' : 'feet'));
+    }
+
+    function scheduleIdle(delay) {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () {
+            if (document.hidden) { scheduleIdle(25000); return; }
+            var quiet = Date.now() - lineShownAt;
+            if (!lineOn) showLine(quiet > 110000 ? 'bored' : 'idle', true);
+            scheduleIdle(26000 + Math.random() * 22000);
+        }, delay);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) lineShownAt = Date.now();
+    });
 
     function boot() {
         say('正在唤醒…');
@@ -194,23 +317,73 @@ body{
             window.addEventListener('resize', layout);
             window.addEventListener('orientationchange', function () { setTimeout(layout, 220); });
 
-            function move(clientX, clientY) {
+            var lastTouch = 0, tStart = 0, tX = 0, tY = 0, tMoved = false, backTimer = null;
+
+            function local(clientX, clientY) {
                 var r = stage.getBoundingClientRect();
-                mx = (clientX - r.left) / r.width - 0.5;
-                my = (clientY - r.top) / r.height - 0.5;
+                return {
+                    x: (clientX - r.left) / r.width - 0.5,
+                    y: (clientY - r.top) / r.height - 0.5
+                };
             }
-            stage.addEventListener('pointermove', function (e) { move(e.clientX, e.clientY); });
-            stage.addEventListener('mousemove', function (e) { move(e.clientX, e.clientY); });
+            function aim(clientX, clientY) {
+                var p = local(clientX, clientY);
+                mx = Math.max(-0.5, Math.min(0.5, p.x));
+                my = Math.max(-0.5, Math.min(0.5, p.y));
+                clearTimeout(backTimer);
+            }
+            function back() {
+                clearTimeout(backTimer);
+                backTimer = setTimeout(function () { mx = 0; my = 0; }, 1400);
+            }
+            function tapAt(clientX, clientY) {
+                var p = local(clientX, clientY);
+                aim(clientX, clientY);
+                hop = 1;
+                onTap(p.x + 0.5, p.y + 0.5);
+                back();
+            }
+
+            stage.addEventListener('pointermove', function (e) { aim(e.clientX, e.clientY); });
+            stage.addEventListener('mousemove', function (e) { aim(e.clientX, e.clientY); });
+            stage.addEventListener('mouseleave', function () { mx = 0; my = 0; });
+
+            // 触屏：按住跟着看，轻点算一次招呼，拖动不算
+            stage.addEventListener('touchstart', function (e) {
+                if (!e.touches || !e.touches[0]) return;
+                var t = e.touches[0];
+                tStart = Date.now(); tX = t.clientX; tY = t.clientY; tMoved = false;
+                aim(t.clientX, t.clientY);
+            }, { passive: true });
             stage.addEventListener('touchmove', function (e) {
                 if (!e.touches || !e.touches[0]) return;
-                move(e.touches[0].clientX, e.touches[0].clientY);
+                var t = e.touches[0];
+                if (Math.abs(t.clientX - tX) > 10 || Math.abs(t.clientY - tY) > 10) tMoved = true;
+                aim(t.clientX, t.clientY);
             }, { passive: true });
-            stage.addEventListener('pointerleave', function () { mx = 0; my = 0; });
-            stage.addEventListener('touchend', function () { mx = 0; my = 0; });
+            function endTouch(e) {
+                var t = (e.changedTouches && e.changedTouches[0]) || null;
+                lastTouch = Date.now();
+                if (t && Date.now() - tStart < 520 && !tMoved) tapAt(t.clientX, t.clientY);
+                else back();
+            }
+            stage.addEventListener('touchend', endTouch, { passive: true });
+            stage.addEventListener('touchcancel', endTouch, { passive: true });
+
+            stage.addEventListener('click', function (e) {
+                if (Date.now() - lastTouch < 800) return;
+                tapAt(e.clientX, e.clientY);
+            });
 
             app.ticker.add(function () {
                 var core = model && model.internalModel && model.internalModel.coreModel;
                 if (!core) return;
+                var bob = 0;
+                if (hop > 0.001) {
+                    hop *= 0.90;
+                    bob = -Math.sin(hop * Math.PI) * 7 * hop;
+                }
+                model.position.set(baseX, baseY + bob);
                 var ax = mx * 10, ay = -my * 7;
                 try {
                     core.setParameterValueById('ParamAngleX', ax);
@@ -229,6 +402,7 @@ body{
             hint.hidden = true;
             say('加载成功');
             setTimeout(function () { tip.classList.add('hide'); }, 900);
+            setTimeout(function () { showLine('greet'); scheduleIdle(30000); }, 1600);
         }).catch(function (err) {
             console.error(err);
             fallback('模型没加载出来，先给你一张定格照');
@@ -244,7 +418,9 @@ body{
         var b = model.getLocalBounds();
         var s = Math.min(w / b.width, h / b.height) * 0.98;
         model.scale.set(s);
-        model.position.set(w / 2 - (b.x + b.width / 2) * s, h / 2 - (b.y + b.height / 2) * s);
+        baseX = w / 2 - (b.x + b.width / 2) * s;
+        baseY = h / 2 - (b.y + b.height / 2) * s;
+        model.position.set(baseX, baseY);
     }
 
     boot();
