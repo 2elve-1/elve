@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whisper｜留言</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+    background:#1a1a27;
+    color:#eee;
+    min-height:100vh;
+    padding:30px 16px;
+    font-family:system-ui, sans-serif;
+    max-width:700px;
+    margin:0 auto;
+}
+h2{
+    text-align:center;
+    margin-bottom:24px;
+    font-weight:400;
+    color:#d8cde8;
+}
+.tip{
+    text-align:center;
+    color:#aaa;
+    font-size:14px;
+    margin-bottom:24px;
+}
+textarea{
+    width:100%;
+    background:#27273a;
+    border:1px solid #3b3b58;
+    border-radius:10px;
+    padding:14px;
+    color:#fff;
+    font-size:15px;
+    resize:none;
+    min-height:120px;
+}
+button{
+    display:block;
+    margin:14px auto 30px;
+    padding:10px 28px;
+    border:none;
+    border-radius:8px;
+    background:#7c68a8;
+    color:white;
+    cursor:pointer;
+}
+button:hover{background:#907bc4;}
+.msg-item{
+    background:#222236;
+    border-radius:10px;
+    padding:16px;
+    margin-bottom:14px;
+}
+.msg-content{
+    margin-bottom:8px;
+    line-height:1.6;
+}
+.msg-reply{
+    color:#b8a6d9;
+    border-left:2px solid #7c68a8;
+    padding-left:10px;
+    margin-top:10px;
+}
+.msg-time{
+    font-size:12px;
+    color:#888;
+    margin-top:8px;
+}
+</style>
+</head>
+<body>
+<h2>Whisper</h2>
+<div class="tip">匿名写下你的心情，我会抽空回复</div>
+<textarea id="input" placeholder="在这里写下想说的话..."></textarea>
+<button id="submit">发送</button>
+<div id="list"></div>
+
+<script>
+const config = {
+    appId: "cli_aa6fb85d45785bf0",
+    appSecret: "TJwomnr0C0Z9CGCVNfG64bRoL41BpRGC",
+    baseId: "HLKLbx80VaG21xsvscKcHLGPnXe7",
+    tableId: "tbljldPcbuJiuv6"
+}
+const apiHost = "https://open.feishu.cn/open-apis";
+let tenantAccessToken = "";
+const visitorId = "v_" + Math.random().toString(36).slice(2);
+
+// 获取token
+async function getToken(){
+    const res = await fetch(`${apiHost}/auth/v3/tenant_access_token/internal`,{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({app_id:config.appId, app_secret:config.appSecret})
+    })
+    const data = await res.json();
+    if(data.code === 0){
+        tenantAccessToken 
+= data.tenant_access_token;
+        loadList();
+    }else{
+        alert("获取凭证失败："+data.msg)
+    }
+}
+
+// 读取留言列表
+async function loadList(){
+    const res = await fetch(`${apiHost}/bitable/v1/apps/${config.baseId}/tables/${config.tableId}/records`,{
+        headers:{Authorization:"Bearer "+tenantAccessToken}
+    })
+    const data = await res.json();
+    if(data.code !== 0) return;
+    const records = data.data.items;
+    const wrap = document.getElementById("list");
+    wrap
+.innerHTML = "";
+    records
+.reverse().forEach(item=>{
+        const f = item.fields;
+        const div = document.createElement("div");
+        div
+.className="msg-item";
+        div
+.innerHTML = `
+        <div class="msg-content">${f.content || ""}</div>
+        ${f.reply ? `<div class="msg-reply">我的回复：${f.reply}</div>` : ""}
+        <div class="msg-time">${f.createdAt || ""}</div>
+        `
+        wrap
+.appendChild(div);
+    })
+}
+
+// 提交留言
+document.getElementById("submit").onclick = async ()=>{
+    const val = document.getElementById("input").value.trim();
+    if(!val) return alert("请输入内容");
+    const res = await fetch(`${apiHost}/bitable/v1/apps/${config.baseId}/tables/${config.tableId}/records`,{
+        method:"POST",
+        headers:{
+            Authorization:"Bearer "+tenantAccessToken,
+            "Content-Type":"application/json"
+        },
+        body:JSON.stringify({
+            fields:{
+                content:val,
+                visitorId:
+visitorId
+            }
+        })
+    })
+    const d = await res.json();
+    if(d.code === 0){
+        document.getElementById("input").value = "";
+        loadList();
+        alert("发送成功✨");
+    }else{
+        alert("发送失败："+d.msg)
+    }
+}
+
+getToken();
+</script>
+</body>
+</html>
