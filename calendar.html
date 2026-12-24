@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>Itinerary</title>
+<style>
+*{
+  margin:0; padding:0; box-sizing:border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+:root{
+  --ink: rgba(255,255,255,0.92);
+  --muted: rgba(255,255,255,0.55);
+  --faint: rgba(255,255,255,0.26);
+  --line: rgba(255,255,255,0.34);
+  --bg: #000;
+}
+html, body{
+  background: radial-gradient(900px 520px at 50% 0%, rgba(255,255,255,0.055), var(--bg) 58%), var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  padding: 72px 18px 70px;
+  letter-spacing: .4px;
+  overflow-x: hidden;
+}
+.back-btn{
+  position: fixed; top: 26px; left: 20px;
+  color: var(--ink); font-size: 22px; text-decoration: none;
+  z-index: 10; opacity: .7; transition: opacity .3s ease;
+}
+.back-btn:hover{ opacity: 1; }
+
+.wrap{ max-width: 420px; margin: 0 auto; position: relative; z-index: 2; }
+
+.kicker{
+  font-size: 10px; letter-spacing: 3px; color: var(--faint);
+  text-transform: uppercase; margin-bottom: 10px;
+}
+h1{
+  font-size: 30px; font-weight: 500; letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+.sub{
+  font-size: 13px; line-height: 1.9; color: var(--muted);
+  margin-bottom: 30px;
+}
+
+/* 月份 */
+.month-bar{
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 2px 14px;
+  border-top: 1px dashed rgba(255,255,255,0.22);
+  border-bottom: 1px dashed rgba(255,255,255,0.22);
+}
+.month-label{ font-size: 15px; letter-spacing: 2px; }
+.nav{ display: flex; gap: 18px; }
+.nav button{
+  background: none; border: none; color: var(--muted);
+  font-size: 16px; cursor: pointer; padding: 2px 6px;
+  font-family: inherit; transition: color .25s ease, transform .25s ease;
+}
+.nav button:hover{ color: var(--ink); }
+.nav button:active{ transform: scale(.9); }
+
+/* 星期 */
+.weekdays{
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  margin-top: 14px; margin-bottom: 6px;
+}
+.weekdays span{
+  text-align: center; font-size: 10px; letter-spacing: 1px;
+  color: var(--faint);
+}
+
+/* 日期网格 */
+.grid{
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  row-gap: 4px;
+}
+.cell{
+  position: relative;
+  height: 46px;
+  display: grid; place-items: center;
+  font-size: 13px; color: var(--muted);
+  background: none; border: none; font-family: inherit;
+  letter-spacing: .5px;
+  cursor: default;
+}
+.cell.pad{ visibility: hidden; }
+.cell.has{
+  color: var(--ink); cursor: pointer;
+}
+.cell.has::after{
+  content: "";
+  position: absolute; bottom: 8px; left: 50%;
+  width: 3px; height: 3px; margin-left: -1.5px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.85);
+}
+.cell.today::before{
+  content: "";
+  position: absolute; inset: 4px;
+  border: 1px dashed rgba(255,255,255,0.4);
+  border-radius: 50%;
+}
+.cell.sel{
+  color: #000;
+}
+.cell.sel::before{
+  content: "";
+  position: absolute; inset: 4px;
+  background: rgba(255,255,255,0.92);
+  border-radius: 50%;
+}
+.cell .num{ position: relative; z-index: 1; }
+.cell.sel .num{ color: #0b0b12; }
+.cell.sel::after{ background: #0b0b12; }
+
+/* 详情 */
+.detail{
+  margin-top: 26px;
+  padding: 18px 18px 20px;
+  border: 1px dashed rgba(255,255,255,0.22);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.03);
+  min-height: 108px;
+}
+.detail .date{
+  font-size: 10px; letter-spacing: 3px; color: var(--faint);
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.detail .place{
+  font-size: 19px; letter-spacing: 1px; margin-bottom: 8px;
+}
+.detail .note{
+  font-size: 13px; line-height: 1.9; color: var(--muted);
+}
+.detail .empty{
+  font-size: 13px; color: var(--faint); line-height: 1.9;
+}
+
+/* 下一站列表 */
+.next-title{
+  margin-top: 34px; margin-bottom: 12px;
+  font-size: 10px; letter-spacing: 3px; color: var(--faint);
+  text-transform: uppercase;
+}
+.next-list{ display: flex; flex-direction: column; gap: 2px; }
+.next-item{
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 11px 2px;
+  border-bottom: 1px dashed rgba(255,255,255,0.12);
+  background: none; border-left: none; border-right: none; border-top: none;
+  font-family: inherit; text-align: left; width: 100%;
+  color: var(--ink); cursor: pointer;
+  transition: background .25s ease;
+}
+.next-item:hover{ background: rgba(255,255,255,0.04); }
+.next-item .d{
+  font-size: 11px; letter-spacing: 1px; color: var(--faint); min-width: 52px;
+}
+.next-item .p{ font-size: 14px; letter-spacing: .5px; }
+.footer{
+  margin-top: 42px; text-align: center;
+  font-size: 11px; letter-spacing: 3px; color: var(--faint);
+}
+</style>
+</head>
+<body>
+<a class="back-btn" href="index.html">←</a>
+
+<div class="wrap">
+  <div class="kicker">03 / Itinerary</div>
+  <h1>在日期之间</h1>
+  <div class="sub">标记下一次出发的位置。<br>点开有圆点的日子，看看那天的风往哪儿吹。</div>
+
+  <div class="month-bar">
+    <div class="month-label" id="monthLabel">2026 · 12</div>
+    <div class="nav">
+      <button id="prev" aria-label="上个月">‹</button>
+      <button id="next" aria-label="下个月">›</button>
+    </div>
+  </div>
+
+  <div class="weekdays">
+    <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="detail" id="detail"></div>
+
+  <div class="next-title">Upcoming</div>
+  <div class="next-list" id="nextList"></div>
+
+  <div class="footer">世界属于你我</div>
+</div>
+
+<script>
+(function () {
+  // 行程数据：key 为 YYYY-MM-DD
+  const trips = {
+    '2026-12-05': { place: '启程 · 站台', note: '行李只装两件：一件外套，一张单程票。' },
+    '2026-12-12': { place: '沿海 · 旧灯', note: '海风把信吹旧了，浪声替我们停顿。' },
+    '2026-12-20': { place: '山间 · 星轨', note: '晚上九点以后抬头，银河会从山脊那边过来。' },
+    '2026-12-24': { place: '此刻 · 灯下', note: '平安夜，在同一个时间点想起同一个人。' },
+    '2026-12-31': { place: '年末 · 倒数', note: '把这一年的随机航线，收进新的第一页。' },
+    '2027-01-03': { place: '返程 · 车窗', note: '一路向北，把没说完的话留在隧道里。' },
+    '2027-01-09': { place: '旧城 · 书店', note: '找一本出版于我们还没认识那年的书。' },
+    '2027-01-18': { place: '岛 · 灯塔', note: '海雾散了就出发，散不了就多住一天。' }
+  };
+
+  const grid = document.getElementById('grid');
+  const detail = document.getElementById('detail');
+  const monthLabel = document.getElementById('monthLabel');
+  const nextList = document.getElementById('nextList');
+
+  const now = new Date();
+  let viewYear = now.getFullYear();
+  let viewMonth = now.getMonth(); // 0-11
+  let selected = null;
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function keyOf(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+
+  function renderDetail(k) {
+    if (!k || !trips[k]) {
+      detail.innerHTML = '<div class="date">No route</div><div class="empty">这个月还没有标记的日子。<br>慢慢挑，反正路不会跑。</div>';
+      return;
+    }
+    const t = trips[k];
+    const parts = k.split('-');
+    detail.innerHTML =
+      '<div class="date">' + parts[0] + ' · ' + parts[1] + ' · ' + parts[2] + '</div>' +
+      '<div class="place">' + t.place + '</div>' +
+      '<div class="note">' + t.note + '</div>';
+  }
+
+  function render() {
+    monthLabel.textContent = viewYear + ' · ' + pad2(viewMonth + 1);
+    grid.innerHTML = '';
+    detail.innerHTML = '';
+    selected = null;
+
+    const first = new Date(viewYear, viewMonth, 1);
+    const startPad = first.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const isThisMonth = (viewYear === now.getFullYear() && viewMonth === now.getMonth());
+
+    for (let i = 0; i < startPad; i++) {
+      const b = document.createElement('div');
+      b.className = 'cell pad';
+      grid.appendChild(b);
+    }
+
+    let monthHasTrip = false;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const k = keyOf(viewYear, viewMonth, d);
+      const cell = document.createElement('button');
+      cell.className = 'cell';
+      cell.innerHTML = '<span class="num">' + d + '</span>';
+      if (isThisMonth && d === now.getDate()) cell.classList.add('today');
+      if (trips[k]) {
+        cell.classList.add('has');
+        monthHasTrip = true;
+        cell.addEventListener('click', function () {
+          selected = k;
+          Array.prototype.forEach.call(grid.querySelectorAll('.cell'), function (c) { c.classList.remove('sel'); });
+          cell.classList.add('sel');
+          renderDetail(k);
+        });
+      }
+      grid.appendChild(cell);
+    }
+
+    // 默认选中本月第一个标记
+    if (monthHasTrip) {
+      for (let d = 1; d <= daysInMonth; d++) {
+        const k = keyOf(viewYear, viewMonth, d);
+        if (trips[k]) {
+          const cells = grid.querySelectorAll('.cell:not(.pad)');
+          const target = cells[d - 1];
+          if (target) {
+            selected = k;
+            target.classList.add('sel');
+            renderDetail(k);
+          }
+          break;
+        }
+      }
+    } else {
+      renderDetail(null);
+    }
+  }
+
+  function renderNext() {
+    nextList.innerHTML = '';
+    const keys = Object.keys(trips).sort();
+    const up = keys.filter(function (k) { return k >= keyOf(now.getFullYear(), now.getMonth(), now.getDate()); }).slice(0, 4);
+    const list = up.length ? up : keys.slice(-4);
+    list.forEach(function (k) {
+      const parts = k.split('-');
+      const b = document.createElement('button');
+      b.className = 'next-item';
+      b.innerHTML = '<span class="d">' + parts[1] + '.' + parts[2] + '</span><span class="p">' + trips[k].place + '</span>';
+      b.addEventListener('click', function () {
+        viewYear = Number(parts[0]);
+        viewMonth = Number(parts[1]) - 1;
+        render();
+        const cells = grid.querySelectorAll('.cell:not(.pad)');
+        const target = cells[Number(parts[2]) - 1];
+        if (target) {
+          Array.prototype.forEach.call(grid.querySelectorAll('.cell'), function (c) { c.classList.remove('sel'); });
+          target.classList.add('sel');
+          renderDetail(k);
+        }
+      });
+      nextList.appendChild(b);
+    });
+  }
+
+  document.getElementById('prev').addEventListener('click', function () {
+    viewMonth--;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    render();
+  });
+  document.getElementById('next').addEventListener('click', function () {
+    viewMonth++;
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    render();
+  });
+
+  render();
+  renderNext();
+})();
+</script>
+</body>
+</html>
