@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Milestone</title>
+<style>
+*{
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+:root{
+  --ink: rgba(255,255,255,0.92);
+  --muted: rgba(255,255,255,0.55);
+  --faint: rgba(255,255,255,0.28);
+  --line: rgba(255,255,255,0.42);
+  --bg: #000;
+}
+html, body{
+  background: radial-gradient(900px 500px at 50% 0%, rgba(255,255,255,0.05), var(--bg) 55%), var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  padding: 72px 18px 80px;
+  overflow-x: hidden;
+  position: relative;
+  letter-spacing: 0.3px;
+}
+/* 背景星点：细闪 */
+.stars{
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.star{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  background: #fff;
+  border-radius: 50%;
+  opacity: 0;
+  animation: starTwinkle 6s ease-in-out infinite alternate;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.star.twinkle-burst{
+  transform: scale(2.2);
+  opacity: 0.9;
+}
+/* 返回按钮 */
+.back-btn{
+  position: fixed;
+  top: 26px;
+  left: 20px;
+  color: var(--ink);
+  font-size: 22px;
+  text-decoration: none;
+  z-index: 10;
+  opacity: 0.7;
+  transition: opacity 0.3s ease;
+}
+.back-btn:hover{ opacity: 1; }
+/* 星星开关 */
+.star-toggle{
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--faint);
+  background: rgba(0,0,0,0.4);
+  color: var(--muted);
+  font-size:14px;
+  display:grid;
+  place-items:center;
+  z-index: 10;
+  cursor: pointer;
+}
+/* 碎念弹窗 */
+.whisper-popup{
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%,-50%);
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 1px;
+  z-index: 12;
+  opacity:0;
+  pointer-events:none;
+  transition: opacity 0.35s ease;
+  max-width: 260px;
+  text-align:center;
+}
+.whisper-popup.show{
+  opacity:1;
+  pointer-events:auto;
+}
+/* 主体 */
+.wrap{
+  max-width: 420px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
+}
+/* 头部 */
+.header{
+  text-align: center;
+  margin-bottom: 100px;
+  opacity: 0;
+  animation: fadeIn 1.4s ease forwards;
+}
+.header h1{
+  font-size: 28px;
+  letter-spacing: 8px;
+  margin-bottom: 8px;
+  font-weight: 400;
+  padding-left: 8px;
+}
+.header p{
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
+  letter-spacing: 1px;
+}
+/* 右上角页码 */
+.page-num{
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 26px;
+  color: var(--faint);
+  letter-spacing: 2px;
+  font-weight: 300;
+  opacity: 0;
+  animation: fadeIn 1.6s ease forwards;
+}
+/* 线稿土星背景：长按加速 */
+.saturn-bg{
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.saturn-bg svg{
+  fill: none;
+  stroke: rgba(255,255,255,0.18);
+  stroke-width: 0.6;
+  pointer-events:auto;
+  cursor:pointer;
+}
+.saturn-ring-ellipse{
+  stroke: rgba(255,255,255,0.1);
+}
+.s1{ top: 10%; left: -90px; width: 280px; height: 280px; animation: drift 30s ease-in-out infinite alternate; }
+.s1-ring{ top: 10%; left: -150px; width: 420px; height: 420px; animation: ringRotate 70s linear infinite; animation-play-state:running;}
+.s2{ top: 58%; right: -70px; width: 180px; height: 180px; animation: drift 24s ease-in-out infinite alternate; animation-delay: -10s; }
+.s2-ring{ top: 58%; right: -130px; width: 320px; height: 320px; animation: ringRotate 55s linear infinite; animation-delay: -14s; animation-play-state:running;}
+.s3{ bottom: 3%; left: 38%; width: 110px; height: 110px; animation: drift 22s ease-in-out infinite alternate; animation-delay: -16s; }
+.s3-ring{ bottom: 1%; left: calc(38% - 45px); width: 200px; height: 200px; animation: ringRotate 40s linear infinite; animation-delay: -20s; animation-play-state:running;}
+.saturn-ring.fast{
+  animation-duration: 8s !important;
+}
+/* 曲线层：主线更清楚，辅助线极淡 */
+.path-svg{
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.path-main{
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2300;
+  stroke-dashoffset: 2300;
+  animation: drawLine 4.8s ease-out forwards;
+}
+.path-aux{
+  stroke: rgba(255,255,255,0.12);
+  stroke-width: 0.5;
+  stroke-dasharray: 1 6;
+}
+/* 线稿装饰组：十字定位、短虚线、细弧、标签 */
+.deco-group{
+  stroke: rgba(255,255,255,0.16);
+  stroke-width: 0.6;
+  fill: none;
+}
+.deco-group text{
+  fill: rgba(255,255,255,0.22);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.cross{ stroke: rgba(255,255,255,0.2); }
+.minor-arc{ stroke-dasharray: 2 4; }
+/* 每条消息的角度标记 */
+.angle-mark{
+  position: absolute;
+  right: 4px;
+  top: -24px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.24);
+  letter-spacing: 1px;
+}
+/* 列表 */
+.list{
+  position: relative;
+  z-index: 1;
+}
+.item{
+  position: relative;
+  margin-bottom: 150px;
+  padding-left: 46px;
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 1s ease, transform 1s ease;
+}
+.item.show{
+  opacity: 1;
+  transform: translateY(0);
+}
+/* 节点 */
+.dot{
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  position: absolute;
+  left: 0;
+  top: 5px;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.dot::after{
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.4);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.item.show .dot{
+  opacity: 1;
+  transform: scale(1);
+}
+.item.show .dot::after{
+  opacity: 1;
+}
+/* 旁注 */
+.side-tag{
+  position: absolute;
+  left: 46px;
+  top: -24px;
+  font-size: 10px;
+  color: var(--faint);
+  letter-spacing: 2px;
+}
+.annotation{
+  position: absolute;
+  left: 180px;
+  top: -12px;
+  font-size: 10px;
+  color: rgba(255,255,255,0.25);
+  border-left: 1px solid rgba(255,255,255,0.16);
+  padding-left: 8px;
+  line-height: 1.5;
+  max-width: 140px;
+}
+.meta{
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 5px;
+  letter-spacing: 1.5px;
+}
+.title{
+  font-size: 21px;
+  margin-bottom: 7px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.desc{
+  font-size: 14px;
+  color: rgba(255,255,255,0.58);
+  line-height: 1.85;
+}
+/* 底部 */
+.footer{
+  margin-top: 90px;
+  padding-top: 28px;
+  border-top: 1px solid rgba(255,255,255,0.16);
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  line-height: 1.9;
+  opacity: 0;
+  transition: opacity 1.3s ease;
+}
+.footer.show{
+  opacity: 1;
+}
+/* 动画 */
+@keyframes fadeIn{
+  from{ opacity: 0; }
+  to{ opacity: 1; }
+}
+@keyframes drawLine{
+  from{ stroke-dashoffset: 2300; }
+  to{ stroke-dashoffset: 0; }
+}
+@keyframes starTwinkle{
+  0%{ opacity: 0; }
+  100%{ opacity: 0.55; }
+}
+.star-paused .star{
+  animation-play-state: paused !important;
+}
+@keyframes drift{
+  from{ transform: translate3d(0, -6px, 0); }
+  to{ transform: translate3d(0, 6px, 0); }
+}
+@keyframes ringRotate{
+  from{ transform: rotate(0deg); }
+  to{ transform: rotate(360deg); }
+}
+@media (max-width: 420px){
+  .header h1{ font-size: 24px; letter-spacing: 6px; }
+  .page-num{ font-size: 24px; }
+  .title{ font-size: 19px; }
+  .desc{ font-size: 13px; }
+  .annotation{ left: 140px; max-width: 120px; }
+  .s1{ width: 200px; height: 200px; }
+  .s1-ring{ width: 300px; height: 300px; }
+  .s2{ width: 140px; height: 140px; }
+  .s2-ring{ width: 220px; height: 220px; }
+  .s3{ width: 90px; height: 90px; }
+  .s3-ring{ width: 160px; height: 160px; }
+}
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="saturn-bg" aria-hidden="true">
+  <svg class="s1-ring saturn-ring" viewBox="0 0 420 420">
+    <ellipse class="saturn-ring-ellipse" cx="210" cy="210" rx="208" ry="58" />
+  </svg>
+  <svg class="s1" viewBox="0 0 280 280">
+    <circle cx="140" cy="140" r="54" />
+    <ellipse cx="140" cy="140" rx="104" ry="30" />
+  </svg>
+  <svg class="s2-ring saturn-ring" viewBox="0 0 320 320">
+    <ellipse class="saturn-ring-ellipse" cx="160" cy="160" rx="158" ry="42" />
+  </svg>
+  <svg class="s2" viewBox="0 0 180 180">
+    <circle cx="90" cy="90" r="36" />
+    <ellipse cx="90" cy="90" rx="68" ry="18" />
+  </svg>
+  <svg class="s3-ring saturn-ring" viewBox="0 0 200 200">
+    <ellipse class="saturn-ring-ellipse" cx="100" cy="100" rx="98" ry="26" />
+  </svg>
+  <svg class="s3" viewBox="0 0 110 110">
+    <circle cx="55" cy="55" r="22" />
+    <ellipse cx="55" cy="55" rx="42" ry="12" />
+  </svg>
+</div>
+<a href="index.html" class="back-btn">←</a>
+<div class="star-toggle" id="starToggle">✦</div>
+<div class="whisper-popup" id="pop">双击空白处</div>
+<div class="wrap">
+  <div class="header">
+    <h1>MILESTONE</h1>
+    <p>And this gives life to thee.</p>
+  </div>
+  <div class="page-num">06</div>
+  <svg class="path-svg" viewBox="0 0 420 1820" preserveAspectRatio="none">
+    <path class="path-aux"
+      d="M 30 140 C 170 190, 330 250, 30 340 C -50 410, 310 480, 30 600 C -10 670, 290 750, 30 880 C 10 950, 270 1030, 30 1170 C 150 1230, 310 1290, 30 1380 C -40 1450, 280 1520, 30 1640" />
+    <path class="path-main"
+      d="M 12 130 C 150 180, 320 240, 12 330 C -60 400, 300 470, 12 590 C -30 660, 280 740, 12 870 C 0 940, 250 1020, 12 1160 C 130 1220, 300 1280, 12 1370 C -50 1440, 270 1510, 12 1620" />
+
+    <!-- 线稿装饰组：十字定位、短虚线轨迹、细弧星轨、小标签 -->
+    <g class="deco-group">
+      <!-- 顶部十字定位 -->
+      <g class="cross">
+        <line x1="210" y1="30" x2="210" y2="54" />
+        <line x1="197" y1="42" x2="223" y2="42" />
+      </g>
+      <text x="232" y="46">N-01</text>
+
+      <!-- 左侧节点间的短虚线辅助轨迹 -->
+      <path class="minor-arc" d="M 12 450 C 32 462, 46 470, 42 490" />
+      <path class="minor-arc" d="M 10 750 C 30 762, 44 770, 40 790" />
+      <path class="minor-arc" d="M 10 1050 C 30 1062, 44 1070, 40 1090" />
+      <path class="minor-arc" d="M 12 1320 C 32 1332, 46 1340, 42 1360" />
+
+      <!-- 右侧节点旁的细弧星轨 -->
+      <path class="minor-arc" d="M 384 330 A 24 24 0 0 1 408 354" />
+      <path class="minor-arc" d="M 384 590 A 20 20 0 0 0 404 610" />
+      <path class="minor-arc" d="M 384 870 A 22 22 0 0 1 406 892" />
+      <path class="minor-arc" d="M 384 1160 A 18 18 0 0 0 402 1178" />
+
+      <!-- 中部参考十字 -->
+      <g class="cross">
+        <line x1="384" y1="900" x2="384" y2="918" />
+        <line x1="375" y1="909" x2="393" y2="909" />
+      </g>
+      <text x="398" y="914">REF</text>
+
+      <!-- 终点标记 -->
+      <g class="cross">
+        <line x1="400" y1="1620" x2="400" y2="1636" />
+        <line x1="392" y1="1628" x2="408" y2="1628" />
+      </g>
+      <text x="380" y="1652">END</text>
+    </g>
+  </svg>
+  <div class="list">
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 01</div>
+      <div class="annotation">voyage / mist / station</div>
+      <div class="angle-mark">32° —</div>
+      <div class="meta">01 · 启程</div>
+      <div class="title">站台</div>
+      <div class="desc">人们总是怀着期许向前，未来总是无可预测的，沿路的随机是独属于你的航线<br>风格随机 无任何固定话术</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 02</div>
+      <div class="annotation">drift / beacon / 12%</div>
+      <div class="angle-mark">18° —</div>
+      <div class="meta">02 · 未知航向</div>
+      <div class="title">指引</div>
+      <div class="desc">从你踏上旅途的那一刻开始，我已然伴你左右，不必担心意外的发生，一切都交由于我<br>随机往往意味着挑战 或许会遇到些困难</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 03</div>
+      <div class="annotation">monsoon / warmth / encounte</div>
+      <div class="angle-mark">47° —</div>
+      <div class="meta">03 · 途经季风带</div>
+      <div class="title">雨热同期</div>
+      <div class="desc">气候往往为人带来不同的感受，有人因此向往，有人计划逃离<br>每种感受都不尽相同 相遇也是 无需保留你的感受 万事顺意</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 04</div>
+      <div class="annotation">isle / shelter / freedom</div>
+      <div class="angle-mark">09° —</div>
+      <div class="meta">04 · 无名小岛</div>
+      <div class="title">避世之所</div>
+      <div class="desc">在辽阔大地，那是逃离凡俗的庇护所，这里属于自由<br>或许会有涉三 但请放心 没有人会打扰你我 我会接住你的一切 </div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 05</div>
+      <div class="annotation">last train / asleep</div>
+      <div class="angle-mark">54° —</div>
+      <div class="meta">05 · 海上阵雨</div>
+      <div class="title">无</div>
+      <div class="desc">最后一班地铁很空，Oll靠在我肩膀上睡着了，耳机里循环同一首歌。</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 06</div>
+      <div class="annotation">rainy day / promise</div>
+      <div class="angle-mark">26° —</div>
+      <div class="meta">06 · 星夜航行</div>
+      <div class="title">雨天的约定</div>
+      <div class="desc">下大雨那天我们没有见面，Oll说等放晴了，就一起去湖边走一圈。</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 07</div>
+      <div class="annotation">old book / ticket</div>
+      <div class="angle-mark">61° —</div>
+      <div class="meta">07 · 无风海域</div>
+      <div class="title">旧书店</div>
+      <div class="desc">在旧书店翻到一本夹着车票的诗集，Oll说这页正好适合写给我。</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 08</div>
+      <div class="annotation">airport / wind</div>
+      <div class="angle-mark">13° —</div>
+      <div class="meta">08 · 偶遇航船</div>
+      <div class="title">机场广播</div>
+      <div class="desc">广播里重复登机信息，Oll把耳机摘下来，问我有没有记住今天的风。</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 09</div>
+      <div class="annotation">long talk / 3 a.m.</div>
+      <div class="angle-mark">38° —</div>
+      <div class="meta">09 · 黄昏边界</div>
+      <div class="title">长夜对话</div>
+      <div class="desc">人生总是随机的</div>
+    </div>
+    <div class="item">
+      <div class="dot"></div>
+      <div class="side-tag">LOG · 10</div>
+      <div class="annotation">unfinished / heart</div>
+      <div class="angle-mark">74° —</div>
+      <div class="meta">10 · 旅途继续</div>
+      <div class="title">未完待续</div>
+      <div class="desc">故事不会结束，华章由你谱写</div>
+    </div>
+  </div>
+  <div class="footer">
+    无论发生什么，我一直在。
+  </div>
+</div>
+<script>
+const starBox = document.getElementById('stars');
+const pop = document.getElementById('pop');
+const starToggle = document.getElementById('starToggle');
+let starPause = false;
+const whisperList = [
+  "风会记住航行轨迹",
+  "星星替我多看你一眼",
+  "航线不会凭空消失",
+  "宇宙会收藏细碎的想念",
+  "我们在同一片星空下",
+  "所有等待都有落点",
+  "我一直在 无论何处"
+];
+// 生成星星+点击闪烁
+for(let i = 0; i < 90; i++){
+  const s = document.createElement('div');
+  s
+.className = 'star';
+  s
+.style.left = Math.random() * 100 + '%';
+  s
+.style.top = Math.random() * 100 + '%';
+  s
+.style.animationDelay = Math.random() * 6 + 's';
+  s
+.style.animationDuration = (5 + Math.random() * 4) + 's';
+  s
+.addEventListener('click',()=>{
+    s
+.classList.add('twinkle-burst');
+    setTimeout(()=>s.classList.remove('twinkle-burst'), 450);
+  })
+  starBox
+.appendChild(s);
+}
+// 星星开关
+starToggle
+.onclick = ()=>{
+  starPause 
+= !starPause;
+  starBox
+.classList.toggle('star-paused', starPause);
+  starToggle
+.textContent = starPause ? "✧" : "✦";
+}
+// 双击空白弹出碎念
+document.body.addEventListener('dblclick',(e)=>{
+  if(e.target.closest('a') || e.target.closest('.saturn-bg svg')) return;
+  const ran = whisperList[Math.floor(Math.random()*whisperList.length)];
+  pop
+.innerText = ran;
+  pop
+.classList.add('show');
+  setTimeout(()=>pop.classList.remove('show'), 2200);
+})
+pop
+.onclick = ()=>pop.classList.remove('show');
+// 土星长按加速
+const rings = document.querySelectorAll('.saturn-ring');
+rings
+.forEach(ring=>{
+  ring
+.addEventListener('touchstart',()=>ring.classList.add('fast'));
+  ring
+.addEventListener('touchend',()=>ring.classList.remove('fast'));
+  ring
+.addEventListener('mousedown',()=>ring.classList.add('fast'));
+  ring
+.addEventListener('mouseup',()=>ring.classList.remove('fast'));
+  ring
+.addEventListener('mouseleave',()=>ring.classList.remove('fast'));
+})
+const items = document.querySelectorAll('.item');
+const footer = document.querySelector('.footer');
+// 去掉打字机，改为条目进入后整体淡入
+setTimeout(() => {
+  let i = 0;
+  function play(){
+    if(i >= items.length){
+      footer
+.classList.add('show');
+      return;
+    }
+    items
+[i].classList.add('show');
+    i++;
+    setTimeout(play, 1200);
+  }
+  play();
+}, 700);
+</script>
+</body>
+</html>
