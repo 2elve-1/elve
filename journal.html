@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>journal</title>
+<style>
+:root{
+  --bg:#1a1a27;
+  --radial:#22283b;
+  --text-main:#fff;
+  --text-light:#b4b8cc;
+  --accent:#828fb5;
+  --line:#6b7294;
+  --note-bg:rgba(42,47,70,0.65);
+  --nav-bg:rgba(26, 30, 45, 0.88);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  min-height:100vh;
+  background: radial-gradient(circle at 50% 40%, var(--radial), var(--bg) 70%);
+  color:var(--text-main);
+  transition: all 0.45s ease;
+  padding-top: 72px;
+  padding-left:24px;
+  padding-right:24px;
+  padding-bottom:80px;
+  cursor:default;
+}
+/* ========== 顶部导航栏 ========== */
+.top-nav{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:64px;
+  background: var(--nav-bg);
+  backdrop-filter: blur(10px);
+  z-index:20;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+  border-bottom: 1px solid rgba(107,114,148,0.25);
+  transition: 0.3s;
+}
+.top-nav.hide{
+  transform: translateY(-100%);
+}
+.nav-left{
+  display:flex;
+  gap:20px;
+  align-items:center;
+}
+.back-home{
+  color:var(--text-light);
+  font-size:1.4rem;
+  text-decoration:none;
+  opacity:0.7;
+  transition:opacity 0.3s;
+}
+.back-home:hover{
+  opacity:1;
+}
+.hamburger{
+  font-size:1.5rem;
+  color:var(--text-light);
+  z-index:21;
+  cursor:pointer;
+  user-select:none;
+  font-weight:300;
+}
+.nav-logo{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.nav-logo svg{
+  width:26px;
+  height:26px;
+  stroke:var(--accent);
+  fill:none;
+}
+/* 导航栏里的音乐按钮 */
+.nav-music-btn{
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  border:1px solid var(--line);
+  background:rgba(42,47,70,0.65);
+  color:var(--accent);
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transition:0.3s;
+  opacity:0.45;
+}
+.nav-music-btn.hide{
+  opacity:0;
+  pointer-events:none;
+}
+.nav-music-btn:hover{
+  background:var(--accent);
+  color:#fff;
+  border-color:var(--accent);
+}
+.nav-music-btn.playing{
+  opacity:1;
+  border-color:var(--accent);
+  box-shadow:0 0 18px rgba(130,143,181,0.55);
+}
+.nav-music-btn svg{
+  width:18px;
+  height:18px;
+}
+/* 遮罩 */
+.mask{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.25);
+  z-index:18;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 0.3s ease;
+}
+.mask.open{
+  opacity:1;
+  pointer-events:auto;
+}
+/* 侧边栏 */
+.sidebar{
+  position:fixed;
+  top:0;
+  left:0;
+  width:280px;
+  height:100vh;
+  background:var(--bg);
+  z-index:19;
+  transform:translateX(-100%);
+  transition:transform 0.3s ease;
+  padding:80px 0 0;
+  display:flex;
+  flex-direction:column;
+}
+.sidebar.open{
+  transform:translateX(0);
+}
+/* 菜单区 */
+.sidebar-menu{
+  flex: 1 1 auto;
+  padding: 0 32px;
+  min-height: 0;
+}
+/* 底部文案区：单独分割出一小块 */
+.sidebar-footer{
+  flex: 0 0 auto;
+  padding: 18px 32px 28px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(to top, rgba(255,255,255,0.04), transparent);
+}
+.sidebar-item{
+  font-size:0.95rem;
+  padding:12px 0;
+  cursor:pointer;
+  color:var(--text-main);
+  transition:color 0.2s;
+  font-weight:300;
+}
+.sidebar-item:hover{
+  color:var(--accent);
+}
+.sidebar-divider{
+  height:1px;
+  width:100%;
+  background:var(--line);
+  opacity:0.3;
+  margin:12px 0;
+}
+.sidebar-tip{
+  font-size:0.88rem;
+  color:var(--text-light);
+  line-height:1.6;
+}
+/* 页面头部标题区 */
+.header-wrap{
+  text-align:center;
+  margin-bottom:72px;
+}
+.header-en{
+  font-size:0.8rem;
+  letter-spacing:2px;
+  color:var(--text-light);
+  margin-bottom:32px;
+  opacity:0.8;
+}
+.page-title{
+  font-size:5rem;
+  color:var(--accent);
+  opacity:0.65;
+  margin-bottom:16px;
+  font-weight:200;
+}
+.header-slogan{
+  font-size:0.92rem;
+  color:var(--text-light);
+  letter-spacing:1px;
+}
+.container{
+  max-width:540px;
+  margin:0 auto;
+  position:relative;
+}
+.container::before{
+  content:"";
+  position:absolute;
+  left:20px;
+  top:10px;
+  bottom:10px;
+  width:1px;
+  background:var(--line);
+  opacity:0.4;
+}
+.note-item{
+  position:relative;
+  margin:44px 0;
+  padding-left:48px;
+}
+.note-dot{
+  position:absolute;
+  left:15px;
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  background:var(--accent);
+  top:14px;
+  z-index:2;
+  opacity:0.7;
+}
+.note-link{
+  position:absolute;
+  left:25px;
+  top:19px;
+  width:0px;
+  height:1px;
+  background:var(--line);
+  opacity:0.5;
+  transition: width 0.55s ease-out;
+}
+.note-link.draw{
+  width:22px;
+}
+.note-card{
+  position:relative;
+  background:var(--note-bg);
+  padding:20px 22px;
+  border-radius:6px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  border:1px solid rgba(107,114,148,0.25);
+  opacity:0;
+  transition: opacity 0.6s ease;
+}
+.note-card.show-card{
+  opacity:1;
+}
+.note-time{
+  font-size:0.76rem;
+  opacity:0.65;
+  margin-bottom:12px;
+  color:var(--text-light);
+  letter-spacing:1px;
+}
+.note-content{
+  line-height:34px;
+  white-space:pre-line;
+  overflow:hidden;
+  font-size:1.35rem;
+  color:var(--text-main);
+  font-weight:normal;
+}
+.note-content span{
+  display:inline-block;
+  opacity:0;
+  transition: opacity 0.12s;
+}
+.new-notice{
+  position:fixed;
+  bottom:90px;
+  left:50%;
+  transform:translateX(-50%);
+  color:var(--accent);
+  padding:10px 20px;
+  border-radius:999px;
+  cursor:pointer;
+  z-index:18;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 0.35s ease;
+  font-size:0.88rem;
+  border:1px solid var(--line);
+  background:rgba(42,47,70,0.6);
+}
+.new-notice.show{
+  opacity:0.85;
+  pointer-events:auto;
+}
+.new-notice:hover{
+  opacity:1;
+}
+</style>
+</head>
+<body>
+<div class="top-nav" id="topNav">
+  <div class="nav-left">
+    <a href="index.html" class="back-home">←</a>
+    <div class="hamburger" id="ham">☰</div>
+  </div>
+  <div class="nav-logo">
+    <svg viewBox="0 0 48 48">
+      <path d="M14 8 L34 8 L34 40 L14 40 Z" stroke-width="1.2"/>
+      <path d="M20 18 Q24 14 28 18 Q28 22 24 24" stroke-width="1.2"/>
+      <circle cx="24" cy="29" r="0.8" fill="currentColor"/>
+    </svg>
+  </div>
+  <button class="nav-music-btn" id="musicBtn" title="播放 / 暂停">
+    <svg id="musicIcon" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+    </svg>
+  </button>
+</div>
+<div class="mask" id="mask"></div>
+<div class="sidebar" id="sidebar">
+  <!-- 菜单区 -->
+  <div class="sidebar-menu">
+    <div class="sidebar-item" id="clearScreenBtn">清屏</div>
+    <div class="sidebar-item" id="themeBtn">切换浅色模式</div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-item" id="openMusicMenu">更改背景音乐</div>
+    <div class="sidebar-item music-option" data-music="soft">▫ 轻柔钢琴</div>
+    <div class="sidebar-item music-option" data-music="night">▫ 夜晚电波</div>
+    <div class="sidebar-item music-option" data-music="memory">▫ 记忆盒</div>
+  </div>
+  <!-- 底部文案区：单独分割出来 -->
+  <div class="sidebar-footer">
+    <div class="sidebar-tip">blessing</div>
+  </div>
+</div>
+<div class="header-wrap">
+  <div class="header-en">PRIVATE LETTER / JOURNAL</div>
+  <div class="page-title">JOURNAL</div>
+  <div class="header-slogan">我希望你开心</div>
+</div>
+<div class="container" id="wrap"></div>
+<div class="new-notice" id="notice"></div>
+<script>
+const noteList = [
+  {
+    id:"n001",
+    time:"2026-10-27 03:44",
+    content:"今天熬到很晚，想法是突如其来不断延展的，总有几个光是想到就觉得天马行空了。\n但我会慢慢把想做的一点点搭起来。"
+  },
+  {
+    id:"n002",
+    time:"2026-10-29 15:10",
+    content:"目标总归是不简单的，没关系，没有能不能，只有想不想，慢慢来就好。"
+  },
+  {
+    id:"n003",
+    time:"2026-10-30 01:10",
+    content:"熬夜貌似成为常态了，不过想想接下来要做的事，总归是有盼头的。"
+  }
+];
+const ham = document.getElementById('ham');
+const mask = document.getElementById('mask');
+const sidebar = document.getElementById('sidebar');
+const wrap = document.getElementById('wrap');
+const notice = document.getElementById('notice');
+const themeBtn = document.getElementById('themeBtn');
+const clearScreenBtn = document.getElementById('clearScreenBtn');
+const topNav = document.getElementById('topNav');
+const musicBtn = document.getElementById('musicBtn');
+const musicIcon = document.getElementById('musicIcon');
+const openMusicMenu = document.getElementById('openMusicMenu');
+const musicOptions = document.querySelectorAll('.music-option');
+let screenCleared = false;
+musicOptions
+.forEach(el => el.style.display = "none");
+let musicMenuOpen = false;
+function openSide(){
+  mask
+.classList.add('open');
+  sidebar
+.classList.add('open');
+}
+function closeSide(){
+  mask
+.classList.remove('open');
+  sidebar
+.classList.remove('open');
+  musicMenuOpen 
+= false;
+  musicOptions
+.forEach(el => el.style.display = "none");
+}
+ham
+.onclick = openSide;
+mask
+.onclick = closeSide;
+openMusicMenu
+.onclick = ()=>{
+  musicMenuOpen 
+= !musicMenuOpen;
+  if(musicMenuOpen){
+    musicOptions
+.forEach(el => el.style.display = "block");
+  }else{
+    musicOptions
+.forEach(el => el.style.display = "none");
+  }
+}
+clearScreenBtn
+.onclick = ()=>{
+  screenCleared 
+= true;
+  topNav
+.classList.add('hide');
+  musicBtn
+.classList.add('hide');
+  closeSide();
+}
+document.body.addEventListener('click', (e)=>{
+  if(!screenCleared) return;
+  const target = e.target;
+  const isControl = target.closest('.top-nav')
+    || target.closest('.sidebar')
+    || target.closest('.mask')
+    || target.closest('.nav-music-btn')
+    || target.closest('.note-card')
+    || target.closest('.new-notice');
+  if(isControl) return;
+  screenCleared 
+= false;
+  topNav
+.classList.remove('hide');
+  musicBtn
+.classList.remove('hide');
+})
+if(localStorage.getItem('journalLight') === 'on'){
+  document.documentElement.style.setProperty('--bg','#f7fbff');
+  document.documentElement.style.setProperty('--radial','#e8f2fc');
+  document.documentElement.style.setProperty('--text-main','#3a4a60');
+  document.documentElement.style.setProperty('--text-light','#7889a2');
+  document.documentElement.style.setProperty('--accent','#8298b5');
+  document.documentElement.style.setProperty('--line','#b8c8dd');
+  document.documentElement.style.setProperty('--note-bg','rgba(255,255,255,0.75)');
+  document.documentElement.style.setProperty('--nav-bg','rgba(247,251,255,0.88)');
+  themeBtn
+.innerText = "切换深色模式";
+}
+themeBtn
+.onclick = ()=>{
+  const isLight = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === '#f7fbff';
+  if(isLight){
+    document.documentElement.style.setProperty('--bg','#1a1a27');
+    document.documentElement.style.setProperty('--radial','#22283b');
+    document.documentElement.style.setProperty('--text-main','#fff');
+    document.documentElement.style.setProperty('--text-light','#b4b8cc');
+    document.documentElement.style.setProperty('--accent','#828fb5');
+    document.documentElement.style.setProperty('--line','#6b7294');
+    document.documentElement.style.setProperty('--note-bg','rgba(42,47,70,0.65)');
+    document.documentElement.style.setProperty('--nav-bg','rgba(26, 30, 45, 0.88)');
+    localStorage.setItem('journalLight','off');
+    themeBtn
+.innerText = "切换浅色模式";
+  }else{
+    document.documentElement.style.setProperty('--bg','#f7fbff');
+    document.documentElement.style.setProperty('--radial','#e8f2fc');
+    document.documentElement.style.setProperty('--text-main','#3a4a60');
+    document.documentElement.style.setProperty('--text-light','#7889a2');
+    document.documentElement.style.setProperty('--accent','#8298b5');
+    document.documentElement.style.setProperty('--line','#b8c8dd');
+    document.documentElement.style.setProperty('--note-bg','rgba(255,255,255,0.75)');
+    document.documentElement.style.setProperty('--nav-bg','rgba(247,251,255,0.88)');
+    localStorage.setItem('journalLight','on');
+    themeBtn
+.innerText = "切换深色模式";
+  }
+  closeSide();
+}
+let readIds = JSON.parse(localStorage.getItem('readNoteIds') || '[]');
+let unreadNotes = noteList.filter(n=>!readIds.includes(n.id));
+unreadNotes
+.sort((a,b)=> new Date(a.time) - new Date(b.time));
+const unreadCount = unreadNotes.length;
+if(unreadCount > 0){
+  notice
+.innerText = `收到新 ${unreadCount} 条手记`;
+  notice
+.classList.add('show');
+}else{
+  notice
+.classList.remove('show');
+}
+function escapeHtml(s){
+  return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
+function renderAll(){
+  wrap
+.innerHTML = "";
+  const visualList = [...noteList].reverse();
+  visualList
+.forEach((n)=>{
+    const div = document.createElement('div');
+    div
+.className = 'note-item';
+    const isRead = readIds.includes(n.id);
+    div
+.innerHTML = `
+      <div class="note-dot"></div>
+      <div class="note-link"></div>
+      <div class="note-card ${isRead ? 'show-card' : ''}" data-noteid="${n.id}">
+        <div class="note-time">${n.time}</div>
+        <div class="note-content" data-id="${n.id}" data-text="${escapeHtml(n.content)}">
+          ${ isRead ? n.content.replaceAll('\n','<br>') : '' }
+        </div>
+      </div>
+    `;
+    wrap
+.appendChild(div);
+  })
+}
+renderAll();
+let isPlayingAnimation = false;
+let skipAll = false;
+async function animateNote(note, delayBase=0){
+  return new Promise(async resolve=>{
+    if(skipAll){
+      resolve();
+      return;
+    }
+    const itemDom = document.querySelector(`[data-noteid="${note.id}"]`).closest('.note-item');
+    const linkDom = itemDom.querySelector('.note-link');
+    const cardDom = itemDom.querySelector('.note-card');
+    const contentDom = itemDom.querySelector('.note-content');
+    const text = note.content;
+    await sleep(delayBase);
+    if(skipAll){
+      cardDom
+.classList.add('show-card');
+      contentDom
+.innerHTML = text.replaceAll('\n','<br>');
+      resolve();
+      return;
+    }
+    linkDom
+.classList.add('draw');
+    await sleep(580);
+    if(skipAll){
+      cardDom
+.classList.add('show-card');
+      contentDom
+.innerHTML = text.replaceAll('\n','<br>');
+      resolve();
+      return;
+    }
+    cardDom
+.classList.add('show-card');
+    await sleep(620);
+    if(skipAll){
+      contentDom
+.innerHTML = text.replaceAll('\n','<br>');
+      resolve();
+      return;
+    }
+    await typeWriteAsync(contentDom, text, 38);
+    resolve();
+  })
+}
+function sleep(ms){
+  return new Promise(r=>setTimeout(r,ms));
+}
+async function typeWriteAsync(el, text, speed=40){
+  el
+.innerHTML = "";
+  let arr = [...text];
+  for(let i=0; i<arr.length; i++){
+    if(skipAll){
+      el
+.innerHTML = text.replaceAll('\n','<br>');
+      return;
+    }
+    const sp = document.createElement('span');
+    sp
+.textContent = arr[i];
+    sp
+.style.transition = 'opacity 0.12s';
+    sp
+.style.opacity = '1';
+    el
+.appendChild(sp);
+    await sleep(speed);
+  }
+}
+async function runAllAnimation(){
+  if(isPlayingAnimation || unreadNotes.length === 0) return;
+  isPlayingAnimation 
+= true;
+  skipAll 
+= false;
+  notice
+.classList.remove('show');
+  for(let i=0; i<unreadNotes.length; i++){
+    await animateNote(unreadNotes[i], i * 300);
+    if(!readIds.includes(unreadNotes[i].id)){
+      readIds
+.push(unreadNotes[i].id);
+    }
+  }
+  localStorage.setItem('readNoteIds', JSON.stringify(readIds));
+  isPlayingAnimation 
+= false;
+}
+notice
+.onclick = runAllAnimation;
+document.body.addEventListener('click', (e)=>{
+  if(!isPlayingAnimation) return;
+  const target = e.target;
+  const isControl = target.closest('.top-nav')
+    || target.closest('.sidebar')
+    || target.closest('.mask')
+    || target.closest('.nav-music-btn')
+    || target.closest('.note-card')
+    || target.closest('.new-notice');
+  if(isControl) return;
+  skipAll 
+= true;
+})
+/* ========== 音乐系统 ========== */
+let audioCtx = null;
+let masterGain = null;
+let currentMusic = 'soft';
+let activeNodes = [];
+let isPlaying = false;
+function ensureAudio(){
+  if(!audioCtx){
+    audioCtx 
+= new (window.AudioContext || window.webkitAudioContext)();
+    masterGain 
+= audioCtx.createGain();
+    masterGain
+.gain.value = 0.35;
+    masterGain
+.connect(audioCtx.destination);
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+function stopMusic(){
+  activeNodes
+.forEach(n=>{
+    try{ n.stop(); }catch(e){}
+  });
+  activeNodes 
+= [];
+  isPlaying 
+= false;
+  updateMusicState();
+}
+function playDrone(freq1, freq2, rate){
+  stopMusic();
+  const now = audioCtx.currentTime;
+  [freq1, freq2].forEach((f, i)=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc
+.type = 'sine';
+    osc
+.frequency.value = f;
+    gain
+.gain.value = 0.08;
+    osc
+.connect(gain);
+    gain
+.connect(masterGain);
+    osc
+.start(now);
+    osc
+.stop(now + 9999);
+    activeNodes
+.push(osc);
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo
+.frequency.value = rate;
+    lfoGain
+.gain.value = 0.04;
+    lfo
+.connect(lfoGain);
+    lfoGain
+.connect(gain.gain);
+    lfo
+.start(now);
+    lfo
+.stop(now + 9999);
+    activeNodes
+.push(lfo);
+  });
+  isPlaying 
+= true;
+  updateMusicState();
+}
+function playPiano(){
+  stopMusic();
+  const notes = [261.63, 329.63, 392.00, 523.25];
+  const now = audioCtx.currentTime;
+  notes
+.forEach((f, i)=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc
+.type = 'triangle';
+    gain
+.gain.setValueAtTime(0.0001, now + i * 0.35);
+    gain
+.gain.exponentialRampToValueAtTime(0.18, now + i * 0.35 + 0.02);
+    gain
+.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.35 + 1.6);
+    osc
+.connect(gain);
+    gain
+.connect(masterGain);
+    osc
+.start(now + i * 0.35);
+    osc
+.stop(now + i * 0.35 + 1.8);
+    activeNodes
+.push(osc);
+  });
+  const loop = setTimeout(()=>{
+    if(currentMusic === 'soft') playPiano();
+  }, 4200);
+  activeNodes
+.push({ stop: ()=> clearTimeout(loop) });
+  isPlaying 
+= true;
+  updateMusicState();
+}
+function setMusic(type){
+  currentMusic 
+= type;
+  ensureAudio();
+  if(type === 'soft') playPiano();
+  if(type === 'night') playDrone(196, 246.94, 0.18);
+  if(type === 'memory') playDrone(220, 329.63, 0.12);
+  musicMenuOpen 
+= false;
+  musicOptions
+.forEach(el => el.style.display = "none");
+  closeSide();
+}
+function updateMusicState(){
+  if(isPlaying){
+    musicBtn
+.classList.add('playing');
+    musicBtn
+.title = "暂停音乐";
+  }else{
+    musicBtn
+.classList.remove('playing');
+    musicBtn
+.title = "播放音乐";
+  }
+}
+musicBtn
+.onclick = ()=>{
+  ensureAudio();
+  if(isPlaying){
+    stopMusic();
+  }else{
+    if(currentMusic === 'soft') playPiano();
+    if(currentMusic === 'night') playDrone(196, 246.94, 0.18);
+    if(currentMusic === 'memory') playDrone(220, 329.63, 0.12);
+  }
+}
+musicOptions
+.forEach(opt=>{
+  opt
+.onclick = ()=>{
+    setMusic(opt.dataset.music);
+  };
+})
+</script>
+</body>
+</html>
