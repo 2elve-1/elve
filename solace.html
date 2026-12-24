@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>solace</title>
+<style>
+:root{
+  --text-fall:#8ea0c7;
+  --text-main:#dce6ff;
+}
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+html,body{
+  height:100%;
+  overflow:hidden;
+  overflow-x:hidden;
+  background:#000;
+  color:var(--text-main);
+  font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  cursor:pointer;
+}
+
+#rainCanvas,
+#sparkleCanvas,
+#splashCanvas{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  overflow:hidden;
+}
+
+.back-home{
+  position:fixed;
+  top:18px;
+  left:18px;
+  z-index:40;
+  color:var(--text-fall);
+  font-size:1.5rem;
+  text-decoration:none;
+  opacity:0.5;
+  transition:opacity .3s;
+}
+.back-home:hover{opacity:1}
+
+.fall-wrap{
+  position:fixed;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  overflow:hidden;
+}
+.fall-word{
+  position:absolute;
+  color:var(--text-fall);
+  font-size:.8rem;
+  white-space:nowrap;
+  opacity:0;
+  animation:fall-rotate linear forwards;
+  text-shadow:0 0 6px rgba(140,170,255,0.2);
+  max-width:85vw;
+}
+@keyframes fall-rotate {
+  0%{
+    transform:translate(0,0) rotate(var(--r));
+    opacity:0;
+  }
+  10%{opacity:.45}
+  85%{opacity:.3}
+  100%{
+    transform:translate(var(--tx),var(--ty)) rotate(var(--r));
+    opacity:0;
+  }
+}
+
+.center-tip{
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  z-index:10;
+  font-size:1.12rem;
+  letter-spacing:3px;
+  color:#f5f8ff;
+  max-width:82vw;
+  white-space:normal;
+  text-align:center;
+  opacity:0;
+  pointer-events:none;
+  transition:
+    opacity 
+0.9s ease,
+    filter 
+0.9s ease,
+    text-shadow 
+0.9s ease;
+  text-shadow:
+    0 0 4px rgba(170,200,255,0.25),
+    0 0 10px rgba(170,200,255,0.15),
+    0 0 22px rgba(170,200,255,0.08);
+}
+.center-tip.show{
+  opacity:0.92;
+  filter:brightness(1.1);
+  text-shadow:
+    0 0 5px rgba(180,210,255,0.55),
+    0 0 14px rgba(180,210,255,0.3),
+    0 0 30px rgba(180,210,255,0.14);
+}
+
+@media (max-width:768px){
+  .center-tip{
+    font-size:0.92rem;
+    letter-spacing:2px;
+  }
+  .back-home{
+    top:12px;
+    left:12px;
+  }
+}
+</style>
+</head>
+<body>
+
+<canvas id="rainCanvas"></canvas>
+<canvas id="sparkleCanvas"></canvas>
+<canvas id="splashCanvas"></canvas>
+
+<a href="index.html" class="back-home" title="返回主页">←</a>
+
+<div class="fall-wrap" id="fallWrap"></div>
+<div class="center-tip" id="centerTip"></div>
+
+<script>
+const rainCanvas = document.getElementById("rainCanvas");
+const splashCanvas = document.getElementById("splashCanvas");
+const sparkleCanvas = document.getElementById("sparkleCanvas");
+
+const rainCtx = rainCanvas.getContext("2d");
+const splashCtx = splashCanvas.getContext("2d");
+const sparkleCtx = sparkleCanvas.getContext("2d");
+
+let W, H, groundY;
+let isMobile = window.innerWidth < 768;
+
+function resize(){
+  W = document.documentElement.clientWidth;
+  H = document.documentElement.clientHeight;
+  isMobile 
+= W < 768;
+
+  rainCanvas
+.width = W;
+  rainCanvas
+.height = H;
+  splashCanvas
+.width = W;
+  splashCanvas
+.height = H;
+  sparkleCanvas
+.width = W;
+  sparkleCanvas
+.height = H;
+
+  groundY 
+= H - 18;
+}
+resize();
+window.addEventListener("resize", resize);
+
+const drops = [];
+const splashes = [];
+
+class Drop{
+  constructor(){
+    this.reset(true);
+    this.delay = Math.random() * 1200;
+    this.started = false;
+  }
+  reset(initial){
+    this.x = 15 + Math.random() * (W - 30);
+    if(initial){
+      this.y = Math.random() * H;
+    }else{
+      this.y = -12;
+      this.delay = Math.random() * 600;
+      this.started = false;
+    }
+    this.len = 7 + Math.random() * 11;
+    this.speed = 1.8 + Math.random() * 1.6;
+    this.thickness = 0.18 + Math.random() * 0.35;
+    this.alpha = 0.12 + Math.random() * 0.22;
+  }
+  update(delta){
+    if(!this.started){
+      this.delay -= delta;
+      if(this.delay <= 0) this.started = true;
+      return;
+    }
+    this.y += this.speed;
+    if(this.y >= groundY){
+      this.splash();
+      this.reset(false);
+    }
+  }
+  draw(){
+    if(!this.started) return;
+    rainCtx
+.beginPath();
+    rainCtx
+.strokeStyle = `rgba(170,200,255,${this.alpha})`;
+    rainCtx
+.lineWidth = this.thickness;
+    rainCtx
+.moveTo(this.x, this.y);
+    rainCtx
+.lineTo(this.x, this.y + this.len);
+    rainCtx
+.stroke();
+  }
+  splash(){
+    const count = 2 + Math.floor(Math.random() * 2);
+    for(let i = 0; i < count; i++){
+      splashes
+.push(new Splash(this.x, groundY));
+    }
+  }
+}
+
+class Splash{
+  constructor(x, y){
+    this.x = x;
+    this.y = y;
+    this.vx = (Math.random() - 0.5) * 0.7;
+    this.vy = -0.5 - Math.random() * 0.5;
+    this.gravity = 0.03;
+    this.alpha = 0.5;
+    this.radius = 0.35 + Math.random() * 0.35;
+    this.decay = 0.011 + Math.random() * 0.007;
+  }
+  update(){
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += this.gravity;
+    this.alpha -= this.decay;
+  }
+  draw(){
+    if(this.alpha <= 0) return;
+    splashCtx
+.beginPath();
+    splashCtx
+.fillStyle = `rgba(190,210,255,${this.alpha})`;
+    splashCtx
+.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    splashCtx
+.fill();
+  }
+  get dead(){ return this.alpha <= 0; }
+}
+
+const dropCount = isMobile ? 32 : 55;
+for(let i = 0; i < dropCount; i++) drops.push(new Drop());
+
+let lastTime = performance.now();
+function animateRain(now){
+  const delta = now - lastTime;
+  lastTime 
+= now;
+
+  rainCtx
+.clearRect(0, 0, W, H);
+  splashCtx
+.clearRect(0, 0, W, H);
+
+  rainCtx
+.save();
+  rainCtx
+.beginPath();
+  rainCtx
+.rect(0,0,W,H);
+  rainCtx
+.clip();
+
+  for(const d of drops){
+    d
+.update(delta);
+    d
+.draw();
+  }
+
+  rainCtx
+.restore();
+
+  for(let i = splashes.length - 1; i >= 0; i--){
+    splashes
+[i].update();
+    splashes
+[i].draw();
+    if(splashes[i].dead) splashes.splice(i, 1);
+  }
+  requestAnimationFrame(animateRain);
+}
+requestAnimationFrame(animateRain);
+
+const sparkles = [];
+class Sparkle{
+  constructor(){
+    this.reset(true);
+    this.delay = Math.random() * 1000;
+    this.started = false;
+  }
+  reset(initial){
+    this.x = 15 + Math.random() * (W - 30);
+    this.y = initial ? Math.random() * H : -10;
+    if(!initial){
+      this.delay = Math.random() * 500;
+      this.started = false;
+    }
+    this.radius = 0.2 + Math.random() * 0.5;
+    this.alpha = 0.1 + Math.random() * 0.25;
+    this.maxAlpha = 0.25 + Math.random() * 0.35;
+    this.speed = 0.004 + Math.random() * 0.008;
+    this.grow = Math.random() < 0.5;
+    this.life = Math.random() * 200;
+  }
+  update(delta){
+    if(!this.started){
+      this.delay -= delta;
+      if(this.delay <= 0) this.started = true;
+      return;
+    }
+    this.life++;
+    if(this.grow){
+      this.alpha += this.speed;
+      if(this.alpha >= this.maxAlpha) this.grow = false;
+    }else{
+      this.alpha -= this.speed;
+      if(this.alpha <= 0.05){
+        this.alpha = 0.05;
+        this.grow = true;
+      }
+    }
+    if(this.life > 400) this.reset(false);
+  }
+  draw(){
+    if(!this.started) return;
+    sparkleCtx
+.beginPath();
+    sparkleCtx
+.fillStyle = `rgba(200,220,255,${this.alpha})`;
+    sparkleCtx
+.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    sparkleCtx
+.fill();
+  }
+}
+const sparkleCount = isMobile ? 40 : 70;
+for(let i = 0; i < sparkleCount; i++) sparkles.push(new Sparkle());
+
+let sparkleLast = performance.now();
+function animateSparkles(now){
+  const delta = now - sparkleLast;
+  sparkleLast 
+= now;
+
+  sparkleCtx
+.clearRect(0, 0, W, H);
+  sparkleCtx
+.save();
+  sparkleCtx
+.beginPath();
+  sparkleCtx
+.rect(0,0,W,H);
+  sparkleCtx
+.clip();
+  for(const s of sparkles){
+    s
+.update(delta);
+    s
+.draw();
+  }
+  sparkleCtx
+.restore();
+  requestAnimationFrame(animateSparkles);
+}
+requestAnimationFrame(animateSparkles);
+
+const fallList = [
+  "solace","安心","慢一点","呼吸","晚风","星光",
+  "放过自己","喘息","soft","平静","歇息","i'm here",
+  "接纳","温柔","停靠","安静","释然","等候"
+];
+
+const clickList = [
+  "不用强迫自己立刻好起来",
+  "允许情绪慢慢降落",
+  "你已经很努力在撑着了",
+  "就算今天什么都没做成也没关系",
+  "你的感受永远值得被认真对待",
+  "难过不是软弱，只是心里下起了雨",
+  "慢慢来，我会在这里陪着你",
+  "优先照顾好你自己",
+  "黑暗只是暂时的，星光一直都在",
+  "休息，从来都不是罪过"
+];
+
+const fallWrap = document.getElementById("fallWrap");
+const centerTip = document.getElementById("centerTip");
+let hideTimer = null;
+
+function spawnFallWord(){
+  const text = fallList[Math.floor(Math.random() * fallList.length)];
+  const el = document.createElement("div");
+  el
+.className = "fall-word";
+  el
+.textContent = text;
+
+  // ========== 修改这里：文字左右预留更大边距 40px ==========
+  const margin = 40;
+  const startX = margin + Math.random() * (W - margin * 2);
+  const rotateDeg = (Math.random() - 0.5) * 36;
+  const horizontalDrift = (Math.random() - 0.5) * 120;
+  const verticalDrift = H + 60;
+
+  el
+.style.left = startX + "px";
+  el
+.style.top = "-30px";
+  el
+.style.setProperty('--r', `${rotateDeg}deg`);
+  el
+.style.setProperty('--tx', `${horizontalDrift}px`);
+  el
+.style.setProperty('--ty', `${verticalDrift}px`);
+
+  const dur = 14 + Math.random() * 10;
+  el
+.style.animationDuration = dur + "s";
+
+  fallWrap
+.appendChild(el);
+  setTimeout(() => el.remove(), dur * 1000);
+}
+
+setInterval(spawnFallWord, 780);
+for(let i = 0; i < 4; i++){
+  setTimeout(spawnFallWord, i * 700);
+}
+
+document.addEventListener("click", (e) => {
+  if(e.target.closest(".back-home")) return;
+  const msg = clickList[Math.floor(Math.random() * clickList.length)];
+
+  if(centerTip.classList.contains("show")){
+    centerTip
+.classList.remove("show");
+    setTimeout(() => {
+      centerTip
+.textContent = msg;
+      requestAnimationFrame(() => {
+        centerTip
+.classList.add("show");
+        resetTipTimer();
+      });
+    }, 260);
+    return;
+  }
+
+  centerTip
+.textContent = msg;
+  requestAnimationFrame(() => {
+    centerTip
+.classList.add("show");
+  });
+  resetTipTimer();
+});
+
+function resetTipTimer(){
+  clearTimeout(hideTimer);
+  hideTimer 
+= setTimeout(() => {
+    centerTip
+.classList.remove("show");
+  }, 3200);
+}
+</script>
+
+</body>
+</html>
