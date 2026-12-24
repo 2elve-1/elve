@@ -6,85 +6,141 @@
 <title>caress</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
 body{
-    background:#1a1a27;
+    background: radial-gradient(900px 520px at 50% 0%, rgba(255,255,255,0.06), #14141f 58%), #14141f;
     display:flex;
     flex-direction:column;
     align-items:center;
     justify-content:center;
     min-height:100vh;
     color:#fff;
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    overflow:hidden;
 }
-#tip{margin-bottom:10px;}
+.back-home{
+    position:fixed; top:24px; left:24px; z-index:10;
+    color:rgba(255,255,255,0.75); font-size:22px; text-decoration:none;
+    transition:opacity .3s ease; opacity:.8;
+}
+.back-home:hover{opacity:1}
+#stage{
+    position:relative;
+    width:min(360px, 86vw);
+    aspect-ratio: 3 / 4;
+    display:grid;
+    place-items:center;
+    touch-action:none;
+}
 #canvas{
-    width:360px;
-    max-width:90vw;
+    width:100%;
+    height:100%;
+    display:block;
 }
+#tip{
+    position:absolute;
+    left:0; right:0; top:50%;
+    transform:translateY(-50%);
+    text-align:center;
+    font-size:13px;
+    letter-spacing:1px;
+    color:rgba(255,255,255,0.55);
+    pointer-events:none;
+    transition:opacity .4s ease;
+}
+#tip.hide{opacity:0}
 </style>
 </head>
 <body>
-<div id="tip">加载中</div>
-<canvas id="canvas"></canvas>
+<a class="back-home" href="index.html">←</a>
+<div id="stage">
+    <canvas id="canvas"></canvas>
+    <div id="tip">加载中</div>
+</div>
 
-<script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+<script src="lib/live2dcubismcore.min.js"></script>
+<script src="lib/pixi.min.js"></script>
+<script src="lib/cubism4.min.js"></script>
 <script>
-const canvas = document.getElementById("canvas");
-const tip = document.getElementById("tip");
-let model;
+(function () {
+    const canvas = document.getElementById('canvas');
+    const stage = document.getElementById('stage');
+    const tip = document.getElementById('tip');
 
-(async function(){
-    try{
-        tip
-.textContent = "读取模型json";
-        const res = await fetch("./elve.model3.json");
-        const modelJson = await res.json();
-
-        tip
-.textContent = "初始化Cubism";
-        await Live2DCubismCore.initialize();
-        const framework = Live2DCubismFramework;
-        framework
-.setUp();
-
-        tip
-.textContent = "加载模型";
-        model 
-= await framework.createModel(modelJson, "./");
-
-        tip
-.textContent = "加载成功 ✨";
-
-        // 鼠标跟随，对应你的 angle_x / angle_y
-        let mx = 0.5, my = 0.5;
-        canvas
-.onmousemove = (e)=>{
-            const rect = canvas.getBoundingClientRect();
-            mx 
-= (e.clientX - rect.left)/rect.width;
-            my 
-= (e.clientY - rect.top)/rect.height;
-        }
-
-        function loop(){
-            if(model){
-                model
-.setParameterValue("angle_x", (mx-0.5)*30);
-                model
-.setParameterValue("angle_y", (my-0.5)*30);
-                model
-.update();
-                model
-.draw(canvas);
-            }
-            requestAnimationFrame(loop);
-        }
-        loop();
-    }catch(err){
-        tip
-.textContent = "失败：" + err.message;
-        console.error(err);
+    function say(text) {
+        tip.textContent = text;
+        tip.classList.remove('hide');
     }
-})()
+
+    if (!window.Live2DCubismCore) { say('核心库加载失败，请刷新重试'); return; }
+    if (!window.PIXI || !PIXI.live2d) { say('渲染库加载失败，请刷新重试'); return; }
+
+    let app, model;
+    const mx = { v: 0 }, my = { v: 0 };
+
+    (async function () {
+        try {
+            say('渲染模型');
+            app = new PIXI.Application({
+                view: canvas,
+                width: stage.clientWidth,
+                height: stage.clientHeight,
+                backgroundAlpha: 0,
+                antialias: true,
+                autoDensity: true,
+                resolution: Math.min(window.devicePixelRatio || 1, 2)
+            });
+
+            model = await PIXI.live2d.Live2DModel.from('elve.model3.json', { autoInteract: false });
+            app.stage.addChild(model);
+
+            function layout() {
+                if (!model) return;
+                const w = stage.clientWidth, h = stage.clientHeight;
+                app.renderer.resize(w, h);
+                model.scale.set(1);
+                const b = model.getLocalBounds();
+                const s = Math.min(w / b.width, h / b.height) * 0.98;
+                model.scale.set(s);
+                model.position.set(w / 2 - (b.x + b.width / 2) * s, h / 2 - (b.y + b.height / 2) * s);
+            }
+            layout();
+            window.addEventListener('resize', layout);
+
+            // 视线跟随：模型的参数名是 angle_x / angle_y
+            stage.addEventListener('pointermove', function (e) {
+                const r = stage.getBoundingClientRect();
+                mx.v = (e.clientX - r.left) / r.width - 0.5;
+                my.v = (e.clientY - r.top) / r.height - 0.5;
+            });
+            stage.addEventListener('pointerleave', function () { mx.v = 0; my.v = 0; });
+
+            app.ticker.add(function () {
+                const core = model && model.internalModel && model.internalModel.coreModel;
+                if (!core) return;
+                const ax = mx.v * 30, ay = my.v * 30;
+                try {
+                    // 标准参数
+                    core.setParameterValueById('ParamAngleX', ax);
+                    core.setParameterValueById('ParamAngleY', ay);
+                    core.setParameterValueById('ParamEyeBallX', mx.v * 1.2);
+                    core.setParameterValueById('ParamEyeBallY', my.v * 1.2);
+                } catch (e) { /* 缺参数就忽略 */ }
+                try {
+                    // 这套模型自带的组合参数
+                    core.setParameterValueById('angle_x', ax);
+                    core.setParameterValueById('angle_y', ay);
+                } catch (e) { /* 缺参数就忽略 */ }
+            });
+
+            say('加载成功');
+            setTimeout(function () { tip.classList.add('hide'); }, 900);
+        } catch (err) {
+            console.error(err);
+            say('模型加载失败：' + (err && err.message ? err.message : err));
+        }
+    })();
+})();
 </script>
 </body>
 </html>
