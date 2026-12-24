@@ -2,10 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#14141f">
 <title>caress</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
     background: radial-gradient(900px 520px at 50% 0%, rgba(255,255,255,0.06), #14141f 58%), #14141f;
@@ -24,122 +25,229 @@ body{
     transition:opacity .3s ease; opacity:.8;
 }
 .back-home:hover{opacity:1}
+
+/* 显式高度，兼容旧内核（不用 aspect-ratio） */
 #stage{
     position:relative;
     width:min(360px, 86vw);
-    aspect-ratio: 3 / 4;
-    display:grid;
-    place-items:center;
+    height:calc(min(360px, 86vw) * 4 / 3);
     touch-action:none;
 }
-#canvas{
+#stage > canvas, #stage > img{
+    position:absolute;
+    left:0; top:0;
     width:100%;
-    height:100%;
+    height:calc(100% - 40px);
     display:block;
+    object-fit:contain;
 }
+/* 静帧先当海报，模型起来后换掉 */
+#stage > canvas{ visibility:hidden; }
+#stage.ready > canvas{ visibility:visible; }
+#stage.ready > img{ display:none; }
+
 #tip{
     position:absolute;
-    left:0; right:0; top:50%;
-    transform:translateY(-50%);
+    left:0; right:0; bottom:0;
     text-align:center;
-    font-size:13px;
+    font-size:12px;
+    line-height:16px;
     letter-spacing:1px;
-    color:rgba(255,255,255,0.55);
+    color:rgba(255,255,255,0.42);
     pointer-events:none;
     transition:opacity .4s ease;
 }
 #tip.hide{opacity:0}
+#hint{
+    position:fixed;
+    left:0; right:0; bottom:20px;
+    text-align:center;
+    font-size:11px;
+    letter-spacing:1px;
+    color:rgba(255,255,255,0.3);
+    z-index:9;
+    padding:0 16px;
+}
+#hint[hidden]{display:none}
 </style>
 </head>
 <body>
 <a class="back-home" href="index.html">←</a>
 <div id="stage">
     <canvas id="canvas"></canvas>
-    <div id="tip">加载中</div>
+    <img id="still" src="elve_still.png" alt="elve">
+    <div id="tip">正在唤醒…</div>
 </div>
+<div id="hint" hidden>加载有点慢？点右上角 ··· 用浏览器打开会更稳</div>
 
-<script src="lib/live2dcubismcore.min.js"></script>
-<script src="lib/pixi.min.js"></script>
-<script src="lib/cubism4.min.js"></script>
 <script>
 (function () {
-    const canvas = document.getElementById('canvas');
-    const stage = document.getElementById('stage');
-    const tip = document.getElementById('tip');
+    var canvas = document.getElementById('canvas');
+    var still = document.getElementById('still');
+    var stage = document.getElementById('stage');
+    var tip = document.getElementById('tip');
+    var hint = document.getElementById('hint');
+    var started = false;
 
     function say(text) {
         tip.textContent = text;
         tip.classList.remove('hide');
     }
 
-    if (!window.Live2DCubismCore) { say('核心库加载失败，请刷新重试'); return; }
-    if (!window.PIXI || !PIXI.live2d) { say('渲染库加载失败，请刷新重试'); return; }
+    // 8 秒还没起来，就提示换浏览器
+    setTimeout(function () { if (!started) hint.hidden = false; }, 8000);
 
-    let app, model;
-    const mx = { v: 0 }, my = { v: 0 };
+    function fallback(msg) {
+        if (started) return;
+        canvas.style.display = 'none';
+        stage.classList.remove('ready');
+        say(msg);
+        hint.hidden = false;
+    }
 
-    (async function () {
+    // ---- 脚本加载器：单文件超时 + 备用 CDN，绝不卡死在“加载中” ----
+    function loadScript(urls, check, timeoutMs) {
+        return new Promise(function (resolve, reject) {
+            var i = 0;
+            function next() {
+                if (i >= urls.length) { reject(new Error('资源加载失败')); return; }
+                var url = urls[i++];
+                var s = document.createElement('script');
+                var done = false;
+                var timer = setTimeout(function () {
+                    if (done) return;
+                    done = true;
+                    if (s.parentNode) s.parentNode.removeChild(s);
+                    next();
+                }, timeoutMs);
+                s.onload = function () {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    if (check && !check()) { next(); return; }
+                    resolve();
+                };
+                s.onerror = function () {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    next();
+                };
+                s.src = url;
+                s.async = false;
+                document.head.appendChild(s);
+            }
+            next();
+        });
+    }
+
+    var CORE = ['lib/live2dcubismcore.min.js',
+                'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js'];
+    var PIXI_URLS = ['lib/pixi.min.js',
+                     'https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js'];
+    var L2D_URLS = ['lib/cubism4.min.js',
+                    'https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js'];
+
+    var mx = 0, my = 0, app, model;
+
+    function boot() {
+        say('正在唤醒…');
+        loadScript(CORE, function () { return !!window.Live2DCubismCore; }, 9000)
+            .then(function () {
+                say('加载渲染引擎 1/2…');
+                return loadScript(PIXI_URLS, function () { return !!window.PIXI; }, 12000);
+            })
+            .then(function () {
+                say('加载渲染引擎 2/2…');
+                return loadScript(L2D_URLS, function () { return !!(window.PIXI && window.PIXI.live2d); }, 12000);
+            })
+            .then(function () {
+                say('渲染模型…');
+                return start();
+            })
+            .catch(function (err) {
+                console.warn(err);
+                fallback('网络没跟上，先给你一张定格照');
+            });
+    }
+
+    function start() {
         try {
-            say('渲染模型');
             app = new PIXI.Application({
                 view: canvas,
-                width: stage.clientWidth,
-                height: stage.clientHeight,
+                width: stage.clientWidth || 360,
+                height: stage.clientHeight || 480,
                 backgroundAlpha: 0,
                 antialias: true,
                 autoDensity: true,
                 resolution: Math.min(window.devicePixelRatio || 1, 2)
             });
+        } catch (e) {
+            fallback('这个浏览器不支持 WebGL，先看张定格照');
+            return Promise.reject(e);
+        }
 
-            model = await PIXI.live2d.Live2DModel.from('elve.model3.json', { autoInteract: false });
+        return PIXI.live2d.Live2DModel.from('elve.model3.json').then(function (m) {
+            model = m;
             app.stage.addChild(model);
-
-            function layout() {
-                if (!model) return;
-                const w = stage.clientWidth, h = stage.clientHeight;
-                app.renderer.resize(w, h);
-                model.scale.set(1);
-                const b = model.getLocalBounds();
-                const s = Math.min(w / b.width, h / b.height) * 0.98;
-                model.scale.set(s);
-                model.position.set(w / 2 - (b.x + b.width / 2) * s, h / 2 - (b.y + b.height / 2) * s);
-            }
             layout();
             window.addEventListener('resize', layout);
+            window.addEventListener('orientationchange', function () { setTimeout(layout, 220); });
 
-            // 视线跟随：模型的参数名是 angle_x / angle_y
-            stage.addEventListener('pointermove', function (e) {
-                const r = stage.getBoundingClientRect();
-                mx.v = (e.clientX - r.left) / r.width - 0.5;
-                my.v = (e.clientY - r.top) / r.height - 0.5;
-            });
-            stage.addEventListener('pointerleave', function () { mx.v = 0; my.v = 0; });
+            function move(clientX, clientY) {
+                var r = stage.getBoundingClientRect();
+                mx = (clientX - r.left) / r.width - 0.5;
+                my = (clientY - r.top) / r.height - 0.5;
+            }
+            stage.addEventListener('pointermove', function (e) { move(e.clientX, e.clientY); });
+            stage.addEventListener('mousemove', function (e) { move(e.clientX, e.clientY); });
+            stage.addEventListener('touchmove', function (e) {
+                if (!e.touches || !e.touches[0]) return;
+                move(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            stage.addEventListener('pointerleave', function () { mx = 0; my = 0; });
+            stage.addEventListener('touchend', function () { mx = 0; my = 0; });
 
             app.ticker.add(function () {
-                const core = model && model.internalModel && model.internalModel.coreModel;
+                var core = model && model.internalModel && model.internalModel.coreModel;
                 if (!core) return;
-                const ax = mx.v * 30, ay = my.v * 30;
+                var ax = mx * 30, ay = my * 30;
                 try {
-                    // 标准参数
                     core.setParameterValueById('ParamAngleX', ax);
                     core.setParameterValueById('ParamAngleY', ay);
-                    core.setParameterValueById('ParamEyeBallX', mx.v * 1.2);
-                    core.setParameterValueById('ParamEyeBallY', my.v * 1.2);
-                } catch (e) { /* 缺参数就忽略 */ }
+                    core.setParameterValueById('ParamEyeBallX', mx * 1.2);
+                    core.setParameterValueById('ParamEyeBallY', my * 1.2);
+                } catch (e) { }
                 try {
-                    // 这套模型自带的组合参数
                     core.setParameterValueById('angle_x', ax);
                     core.setParameterValueById('angle_y', ay);
-                } catch (e) { /* 缺参数就忽略 */ }
+                } catch (e) { }
             });
 
+            started = true;
+            stage.classList.add('ready');
+            hint.hidden = true;
             say('加载成功');
             setTimeout(function () { tip.classList.add('hide'); }, 900);
-        } catch (err) {
+        }).catch(function (err) {
             console.error(err);
-            say('模型加载失败：' + (err && err.message ? err.message : err));
-        }
-    })();
+            fallback('模型没加载出来，先给你一张定格照');
+        });
+    }
+
+    function layout() {
+        if (!model) return;
+        var w = stage.clientWidth, h = stage.clientHeight;
+        if (!w || !h) return;
+        app.renderer.resize(w, h);
+        model.scale.set(1);
+        var b = model.getLocalBounds();
+        var s = Math.min(w / b.width, h / b.height) * 0.98;
+        model.scale.set(s);
+        model.position.set(w / 2 - (b.x + b.width / 2) * s, h / 2 - (b.y + b.height / 2) * s);
+    }
+
+    boot();
 })();
 </script>
 </body>
