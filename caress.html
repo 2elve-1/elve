@@ -109,34 +109,6 @@ body{
     font-size:10.5px; letter-spacing:2.5px; color:rgba(255,255,255,0.34);
 }
 
-/* 对话气泡：贴近头部，理性、留白 */
-#say{
-    position:absolute; left:50%; top:5.2%;
-    transform:translate(-50%,-6px);
-    z-index:9; pointer-events:none;
-    max-width:84%;
-    padding:9px 14px;
-    border:1px solid rgba(255,255,255,0.09);
-    border-radius:13px;
-    background:rgba(15,16,26,0.66);
-    -webkit-backdrop-filter:blur(7px);
-    backdrop-filter:blur(7px);
-    box-shadow:0 8px 26px rgba(0,0,0,0.28);
-    font-size:12.5px; line-height:1.75; letter-spacing:.6px;
-    color:rgba(238,241,255,0.94);
-    text-align:center;
-    opacity:0;
-    transition:opacity .42s ease, transform .42s ease;
-}
-#say.show{ opacity:1; transform:translate(-50%,0); }
-#say .caret{
-    display:inline-block; width:1px; height:12px; margin-left:3px;
-    background:rgba(255,255,255,0.55); vertical-align:-1px;
-    animation:caretBlink .9s steps(1) infinite;
-}
-@keyframes caretBlink{ 50%{ opacity:0 } }
-@media (max-width:380px){ #say{ font-size:11.5px; padding:8px 12px; } }
-
 /* 加载/提示 */
 #tip{
     position:absolute; left:0; right:0; bottom:78px;
@@ -170,7 +142,6 @@ body{
         <div class="name">elve</div>
         <div class="line">点一下她 · 拖一拖她的视线</div>
     </div>
-    <div id="say"></div>
     <div id="tip">正在唤醒…</div>
 </div>
 <div id="hint" hidden>加载有点慢？点右上角 ··· 用浏览器打开会更稳</div>
@@ -225,149 +196,6 @@ body{
     requestAnimationFrame(loop);
 })();
 
-/* ---------------- 她对你说的话 ----------------
-   性格：ENTP。理性、疏离、听得懂分寸，偶尔越线一点点。
-   同一句不连着重说；点得越急，她越不客气。 */
-var ElveTalk = (function () {
-    var el = document.getElementById('say');
-    var P = {
-        greet: [
-            '你来了。别急，先让我看看你今天什么状态。',
-            '迟到两分钟。我没在等，只是刚好没走。',
-            '站那么远做什么，我看不清你的表情。',
-            '开始吧。我对你有耐心，但不多。'
-        ],
-        head: [
-            '摸头？信息量为零，但我不讨厌。',
-            '你手有点凉。我评价的是温度。',
-            '轻一点。这里是我唯一没设防火墙的地方。',
-            '在试探我的反应？答案是：还行。',
-            '再摸，我会开始怀疑你图谋不轨。',
-            '上瘾了？理解，我也挺喜欢我自己。',
-            '头发乱了。你负责。',
-            '这个距离已经超出社交半径了。……继续。'
-        ],
-        body: [
-            '斗篷不是按钮，按了也不会掉东西。',
-            '你戳的位置很准。查过资料？',
-            '重力、布料、我的耐心，三样都别挑战。',
-            '再戳，我就当你是在邀请我靠近。',
-            '冷。这套衣服好看，但确实不保暖。',
-            '你手心的温度，倒有点意思。'
-        ],
-        feet: [
-            '拖鞋是奥利奥配色。只有注意到的人配踩这一脚。',
-            '别踩。我只有这一双。',
-            '一米出头。视野刚好，别笑。'
-        ],
-        combo: [
-            '三次。你在测我的耐心，还是测我的下限？',
-            '频率有点高。想让我理你，直说就行。',
-            '再点，我就把你当输入设备了。',
-            '这样点，我很难不觉得你在撒娇。',
-            '你的手指比你的话诚实。'
-        ],
-        idle: [
-            '你盯着我看的样子，像在等我犯错。',
-            '我算过，你现在有六成概率在想别的。',
-            '安静挺好。你话少的时候比较有魅力。',
-            '这里没什么值得分析的，除了你。',
-            '你可以继续看。被观察这件事我处理得很好。',
-            '要不说点真的？闲聊我配合，但不太投入。',
-            '别把我想复杂。我只对有意思的人认真。',
-            '窗外没有风。是我在动。',
-            '如果现在要你说一句实话，你会说什么？',
-            '我不擅长安慰人。但我可以陪你安静一会儿。'
-        ],
-        bored: [
-            '还在吗。我懒得确认，但确实在等。',
-            '你走神了。我不介意，只是记一下。',
-            '回来记得说一声。我不喜欢猜。'
-        ]
-    };
-
-    var lastUsed = {};
-    var hideTimer = null, typeTimer = null, idleTimer = null, lastShownAt = 0, showing = false;
-
-    function pick(pool) {
-        var list = P[pool] || P.idle;
-        var used = lastUsed[pool] || [];
-        var pool2 = list.filter(function (s) { return used.indexOf(s) < 0; });
-        if (!pool2.length) { used.length = 0; pool2 = list.slice(); }
-        var line = pool2[Math.floor(Math.random() * pool2.length)];
-        used.push(line);
-        if (used.length > Math.min(3, list.length - 1)) used.shift();
-        lastUsed[pool] = used;
-        return line;
-    }
-
-    function typeOut(text) {
-        clearInterval(typeTimer);
-        el.textContent = '';
-        el.classList.add('show');
-        showing = true;
-        lastShownAt = Date.now();
-        var caret = document.createElement('span');
-        caret.className = 'caret';
-        var i = 0;
-        typeTimer = setInterval(function () {
-            if (i >= text.length) {
-                clearInterval(typeTimer);
-                setTimeout(function () { if (caret.parentNode) caret.remove(); }, 700);
-                return;
-            }
-            el.textContent = text.slice(0, ++i);
-            el.appendChild(caret);
-        }, 38);
-        clearTimeout(hideTimer);
-        hideTimer = setTimeout(function () {
-            el.classList.remove('show');
-            showing = false;
-        }, 3600 + text.length * 42);
-    }
-
-    function say(pool, force) {
-        if (!force && Date.now() - lastShownAt < 380) return;
-        typeOut(pick(pool));
-    }
-
-    /* 位置分区：头 / 身上 / 脚下 */
-    function regionOf(nx, ny) {
-        if (ny < 0.36) return 'head';
-        if (ny < 0.74) return 'body';
-        return 'feet';
-    }
-
-    var taps = [];
-    function tap(nx, ny) {
-        var now = Date.now();
-        taps.push(now);
-        taps = taps.filter(function (t) { return now - t < 1500; });
-        if (taps.length >= 3) { taps.length = 0; say('combo', true); return; }
-        say(regionOf(nx, ny));
-    }
-
-    function scheduleIdle(delay) {
-        clearTimeout(idleTimer);
-        idleTimer = setTimeout(function () {
-            if (document.hidden) { scheduleIdle(20000); return; }
-            var silent = Date.now() - lastShownAt;
-            if (!showing) say(silent > 75000 ? 'bored' : 'idle');
-            scheduleIdle(16000 + Math.random() * 15000);
-        }, delay);
-    }
-
-    document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) lastShownAt = Date.now();
-    });
-
-    return {
-        greet: function () { setTimeout(function () { say('greet'); }, 1100); scheduleIdle(26000); },
-        tap: tap,
-        say: say
-    };
-})();
-
 /* ---------------- Live2D ---------------- */
 (function () {
     var canvas = document.getElementById('canvas');
@@ -392,16 +220,6 @@ var ElveTalk = (function () {
         say(msg);
         hint.hidden = false;
         caption.classList.add('show');
-        // 定格照也能点、也会说话
-        if (!fallback.bound) {
-            fallback.bound = true;
-            stage.addEventListener('click', function (e) {
-                spawnSpark(e.clientX, e.clientY);
-                var b = stage.getBoundingClientRect();
-                ElveTalk.tap((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
-            });
-            ElveTalk.greet();
-        }
     }
 
     /* 脚本加载器：单文件超时 + 备用 CDN，绝不卡死在“加载中” */
@@ -506,7 +324,6 @@ var ElveTalk = (function () {
             setTimeout(function () {
                 tip.classList.add('hide');
                 caption.classList.add('show');
-                ElveTalk.greet();
             }, 500);
         }).catch(function (err) {
             console.error(err);
@@ -531,70 +348,38 @@ var ElveTalk = (function () {
         model.position.set(base.x, base.y);
     }
 
-    /* 指针 / 触屏：视线跟随 + 轻点回应 */
+    /* 指针：视线跟随 + 拖拽微调 + 点击反应 */
     function bindPointer() {
-        var r = null;
-        var lastTouch = 0, tStart = 0, tX = 0, tY = 0, tMoved = false, resetTimer = null;
+        var r, downX = 0, downY = 0, dragging = false;
 
-        function rect() { r = stage.getBoundingClientRect(); return r; }
-        function norm(clientX, clientY) {
-            var b = rect();
+        function toLocal(clientX, clientY) {
+            r = stage.getBoundingClientRect();
             return {
-                x: Math.max(-1, Math.min(1, ((clientX - b.left) / b.width - 0.5) * 2)),
-                y: Math.max(-1, Math.min(1, ((clientY - b.top) / b.height - 0.5) * 2))
+                x: (clientX - r.left) / r.width - 0.5,
+                y: (clientY - r.top) / r.height - 0.5
             };
         }
         function aim(clientX, clientY) {
-            var p = norm(clientX, clientY);
-            look.tx = p.x; look.ty = p.y;
-            clearTimeout(resetTimer);
-        }
-        function release() {
-            clearTimeout(resetTimer);
-            resetTimer = setTimeout(function () { look.tx = 0; look.ty = 0; }, 1500);
-        }
-        function poke(clientX, clientY) {
-            var b = rect();
-            hop = 1;
-            var p = norm(clientX, clientY);
-            look.tx = p.x; look.ty = p.y;
-            spawnSpark(clientX, clientY);
-            ElveTalk.tap((clientX - b.left) / b.width, (clientY - b.top) / b.height);
-            release();
+            var p = toLocal(clientX, clientY);
+            look.tx = Math.max(-1, Math.min(1, p.x * 2));
+            look.ty = Math.max(-1, Math.min(1, p.y * 2));
         }
 
         stage.addEventListener('pointermove', function (e) { aim(e.clientX, e.clientY); });
         stage.addEventListener('mousemove', function (e) { aim(e.clientX, e.clientY); });
-        stage.addEventListener('mouseleave', function () { look.tx = 0; look.ty = 0; });
-
-        // 触屏：按下即跟随视线，轻点即回应，拖动不算点
-        stage.addEventListener('touchstart', function (e) {
-            if (!e.touches || !e.touches[0]) return;
-            var t = e.touches[0];
-            tStart = Date.now(); tX = t.clientX; tY = t.clientY; tMoved = false;
-            aim(t.clientX, t.clientY);
-        }, { passive: true });
-
         stage.addEventListener('touchmove', function (e) {
             if (!e.touches || !e.touches[0]) return;
-            var t = e.touches[0];
-            if (Math.abs(t.clientX - tX) > 10 || Math.abs(t.clientY - tY) > 10) tMoved = true;
-            aim(t.clientX, t.clientY);
+            aim(e.touches[0].clientX, e.touches[0].clientY);
         }, { passive: true });
 
-        function endTouch(e) {
-            var t = (e.changedTouches && e.changedTouches[0]) || null;
-            var quick = Date.now() - tStart < 520 && !tMoved;
-            lastTouch = Date.now();
-            if (quick && t) poke(t.clientX, t.clientY);
-            else release();
-        }
-        stage.addEventListener('touchend', endTouch, { passive: true });
-        stage.addEventListener('touchcancel', endTouch, { passive: true });
+        stage.addEventListener('pointerleave', function () { look.tx = 0; look.ty = 0; });
+        stage.addEventListener('touchend', function () { look.tx = 0; look.ty = 0; });
 
+        // 点一下：轻轻一跳
         stage.addEventListener('click', function (e) {
-            if (Date.now() - lastTouch < 800) return;   // 触屏已经处理过，避免重复触发
-            poke(e.clientX, e.clientY);
+            hop = 1;
+            aim(e.clientX, e.clientY);
+            spawnSpark(e.clientX, e.clientY);
         });
     }
 
