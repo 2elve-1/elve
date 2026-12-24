@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>caress</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+    background:#1a1a27;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    color:#fff;
+}
+#tip{margin-bottom:10px;}
+#canvas{
+    width:360px;
+    max-width:90vw;
+}
+</style>
+</head>
+<body>
+<div id="tip">加载中</div>
+<canvas id="canvas"></canvas>
+
+<script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+<script>
+const canvas = document.getElementById("canvas");
+const tip = document.getElementById("tip");
+let model;
+
+(async function(){
+    try{
+        tip
+.textContent = "读取模型json";
+        const res = await fetch("./elve.model3.json");
+        const modelJson = await res.json();
+
+        tip
+.textContent = "初始化Cubism";
+        await Live2DCubismCore.initialize();
+        const framework = Live2DCubismFramework;
+        framework
+.setUp();
+
+        tip
+.textContent = "加载模型";
+        model 
+= await framework.createModel(modelJson, "./");
+
+        tip
+.textContent = "加载成功 ✨";
+
+        // 鼠标跟随，对应你的 angle_x / angle_y
+        let mx = 0.5, my = 0.5;
+        canvas
+.onmousemove = (e)=>{
+            const rect = canvas.getBoundingClientRect();
+            mx 
+= (e.clientX - rect.left)/rect.width;
+            my 
+= (e.clientY - rect.top)/rect.height;
+        }
+
+        function loop(){
+            if(model){
+                model
+.setParameterValue("angle_x", (mx-0.5)*30);
+                model
+.setParameterValue("angle_y", (my-0.5)*30);
+                model
+.update();
+                model
+.draw(canvas);
+            }
+            requestAnimationFrame(loop);
+        }
+        loop();
+    }catch(err){
+        tip
+.textContent = "失败：" + err.message;
+        console.error(err);
+    }
+})()
+</script>
+</body>
+</html>
